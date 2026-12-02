@@ -13,4 +13,4 @@ manifest.json
 __pycache__
 target
 .claude
-*.ptx
+*.ptx/target-cuda

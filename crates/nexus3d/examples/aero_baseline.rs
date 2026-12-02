@@ -32,7 +32,16 @@ enum Scene {
     B,
 }
 
+#[allow(unreachable_code)]
 async fn backend() -> GpuBackend {
+    // Native CUDA when built with `cuda` (or `cuda-oxide`): khal's own choice would take it only
+    // on a Blackwell card (sm_120 and up) and WebGPU on this one.
+    #[cfg(feature = "cuda")]
+    {
+        let cuda = khal::backend::Cuda::new(0).expect("a CUDA device");
+        println!("backend: cuda (compute capability {:?})", cuda.compute_capability().ok());
+        return GpuBackend::Cuda(cuda);
+    }
     #[cfg(feature = "cpu")]
     {
         println!("backend: cpu");
@@ -76,7 +85,12 @@ async fn backend() -> GpuBackend {
 
 /// The scene in every environment, and the handles of environment 0's bodies (the root first).
 fn build(scene: Scene, envs: usize, substeps: u32) -> (NexusState, Vec<RigidBodyHandle>) {
-    let mut state = NexusState::default();
+    // `--pairs`: collision pairs reserved per environment (upstream's default 4096). WebGPU caps
+    // the total at what one storage binding holds; CUDA does not cap it (`max_collision_pairs`),
+    // and 4096 x 4096 environments ran the card out of memory. The scenes have no contacts.
+    let mut capacities = nexus3d::prelude::NexusCapacities::default();
+    capacities.rbd.collisions_capacity = arg("--pairs", 4096);
+    let mut state = NexusState::new(capacities);
     let mut first = Vec::new();
     for env in 0..envs {
         if env > 0 {
@@ -139,7 +153,8 @@ fn build(scene: Scene, envs: usize, substeps: u32) -> (NexusState, Vec<RigidBody
         params.num_solver_iterations = substeps;
         state.set_rbd_sim_params(env, params);
     }
-    state.set_compute_graphs_enabled(true);
+    // `--graphs 0` turns compute graphs off where the backend has them (CUDA).
+    state.set_compute_graphs_enabled(arg("--graphs", 1) != 0);
     (state, first)
 }
 
@@ -310,7 +325,8 @@ fn main() {
     let repeats = arg("--repeats", 3).max(1);
     pollster::block_on(async {
         let backend = backend().await;
-        let graphs = backend.supports_graphs();
+        let graphs = backend.supports_graphs() && arg("--graphs", 1) != 0;
+        println!("collision pairs reserved per environment: {}", arg("--pairs", 4096));
         println!(
             "{envs} environments, {repeats} windows of {steps} steps after {WARM_UP} of warm-up, compute graphs: {graphs}"
         );

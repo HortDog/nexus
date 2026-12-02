@@ -18,7 +18,16 @@ use nexus3d::rbd::shaders::dynamics::{ls_soa_to_structs, MultibodyLinkStatic, Mu
 
 const DT: f32 = 1.0 / 60.0;
 
+#[allow(unreachable_code)]
 async fn backend() -> GpuBackend {
+    // Native CUDA when built with `cuda` (or `cuda-oxide`): khal's own choice would take it only
+    // on a Blackwell card (sm_120 and up) and WebGPU on this one.
+    #[cfg(feature = "cuda")]
+    {
+        let cuda = khal::backend::Cuda::new(0).expect("a CUDA device");
+        println!("backend: cuda (compute capability {:?})", cuda.compute_capability().ok());
+        return GpuBackend::Cuda(cuda);
+    }
     #[cfg(feature = "cpu")]
     {
         println!("backend: cpu");

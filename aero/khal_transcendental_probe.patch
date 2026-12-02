@@ -1,0 +1,127 @@
+diff --git a/crates/khal-example-shaders/src/lib.rs b/crates/khal-example-shaders/src/lib.rs
+index d62c403..74f6eb1 100644
+--- a/crates/khal-example-shaders/src/lib.rs
++++ b/crates/khal-example-shaders/src/lib.rs
+@@ -59,3 +59,24 @@ pub fn batch_probe(
+         out.write((batch * cap + i) as usize, (batch << 20) | v);
+     }
+ }
++
++/// Aero fork Phase 0: the transcendental functions the aero kernel needs, through the same
++/// `num_traits::Float` path Nexus's shaders take. Per input `x[i]`: atan2(x, 0.7 - x), exp(x),
++/// sin(x), cos(x).
++#[spirv_bindgen]
++#[spirv(compute(threads(64)))]
++pub fn transcendental_probe(
++    #[spirv(global_invocation_id)] invocation_id: UVec3,
++    #[spirv(storage_buffer, descriptor_set = 0, binding = 0)] x: &[f32],
++    #[spirv(storage_buffer, descriptor_set = 0, binding = 1)] out: &mut [f32],
++) {
++    use khal_std::num_traits::Float;
++    let i = invocation_id.x as usize;
++    if i < x.len() {
++        let v = x.read(i);
++        out.write(4 * i, Float::atan2(v, 0.7 - v));
++        out.write(4 * i + 1, Float::exp(v));
++        out.write(4 * i + 2, Float::sin(v));
++        out.write(4 * i + 3, Float::cos(v));
++    }
++}
+diff --git a/crates/khal-example/shaders-spirv/manifest.json b/crates/khal-example/shaders-spirv/manifest.json
+index f3577ed..64e5bdf 100644
+--- a/crates/khal-example/shaders-spirv/manifest.json
++++ b/crates/khal-example/shaders-spirv/manifest.json
+@@ -13,5 +13,10 @@
+     "source_path": "../khal-example/shaders-spirv/grid_probe.spv",
+     "entry_point": "grid_probe",
+     "wgsl_entry_point": "grid_probe"
++  },
++  {
++    "source_path": "../khal-example/shaders-spirv/transcendental_probe.spv",
++    "entry_point": "transcendental_probe",
++    "wgsl_entry_point": "transcendental_probe"
+   }
+ ]
+\ No newline at end of file
+diff --git a/crates/khal-example/src/main.rs b/crates/khal-example/src/main.rs
+index 52bf611..c874136 100644
+--- a/crates/khal-example/src/main.rs
++++ b/crates/khal-example/src/main.rs
+@@ -3,7 +3,7 @@ use khal::re_exports::include_dir::{Dir, include_dir};
+ use khal::{BufferUsages, Shader};
+ 
+ static SPIRV_DIR: Dir<'static> = include_dir!("$CARGO_MANIFEST_DIR/shaders-spirv");
+-use khal_example_shaders::{AddAssign, BatchProbe, GridProbe};
++use khal_example_shaders::{AddAssign, BatchProbe, GridProbe, TranscendentalProbe};
+ 
+ #[derive(Shader)]
+ pub struct GpuKernels {
+@@ -11,10 +11,14 @@ pub struct GpuKernels {
+     add_assign: AddAssign,
+     grid_probe: GridProbe,
+     batch_probe: BatchProbe,
++    transcendental_probe: TranscendentalProbe,
+ }
+ 
+ #[async_std::main]
+ async fn main() {
++    #[cfg(feature = "cpu")]
++    let backend = GpuBackend::Cpu;
++    #[cfg(not(feature = "cpu"))]
+     let backend = GpuBackend::auto(Default::default(), Default::default())
+         .await
+         .unwrap();
+@@ -100,4 +104,53 @@ async fn main() {
+         }
+     }
+     println!("batch_probe (Grid form): {} mismatches", bad2);
++
++    // Aero fork Phase 0: atan2, exp, sin, cos against f64 on the host, over x in [-20, 20]
++    // (exp over [-20, 20] too: up to 4.85e8, within f32).
++    let n = 40_001u32;
++    let xs: Vec<f32> = (0..n).map(|i| -20.0 + 40.0 * i as f32 / (n - 1) as f32).collect();
++    let xs_buf = backend.init_buffer(&xs, BufferUsages::STORAGE).unwrap();
++    let mut out3 = backend
++        .init_buffer(&vec![0f32; 4 * n as usize], BufferUsages::STORAGE | BufferUsages::COPY_SRC)
++        .unwrap();
++    let mut enc = backend.begin_encoding();
++    let mut pass = enc.begin_pass("probe3", None);
++    kernels.transcendental_probe.call(&mut pass, [n, 1, 1], &xs_buf, &mut out3).unwrap();
++    drop(pass);
++    backend.submit(enc).unwrap();
++    let got3: Vec<f32> = backend.slow_read_vec(&out3).await.unwrap();
++    let names = ["atan2", "exp", "sin", "cos"];
++    for (lo, hi) in [(-20.0f32, 20.0f32), (-core::f32::consts::PI, core::f32::consts::PI)] {
++    println!("x in [{lo:.4}, {hi:.4}]:");
++    for (k, name) in names.iter().enumerate() {
++        let (mut worst_ulp, mut worst_abs, mut worst_rel, mut at) = (0u64, 0f64, 0f64, 0f32);
++        for (i, &x) in xs.iter().enumerate() {
++            if x < lo || x > hi {
++                continue;
++            }
++            let xd = x as f64;
++            let want = match k {
++                0 => xd.atan2(0.7 - xd),
++                1 => xd.exp(),
++                2 => xd.sin(),
++                _ => xd.cos(),
++            };
++            let g = got3[4 * i + k];
++            let w32 = want as f32;
++            let ulp = (g.to_bits() as i64 - w32.to_bits() as i64).unsigned_abs();
++            let abs = (g as f64 - want).abs();
++            let rel = if want != 0.0 { abs / want.abs() } else { abs };
++            if ulp > worst_ulp && (g.is_sign_negative() == w32.is_sign_negative()) {
++                worst_ulp = ulp;
++                at = x;
++            }
++            worst_abs = worst_abs.max(abs);
++            worst_rel = worst_rel.max(rel);
++            if !g.is_finite() {
++                println!("{name}: not finite at x = {x}");
++            }
++        }
++        println!("  {name}: worst {worst_ulp} ulp (at x = {at}), worst abs error {worst_abs:.2e}, worst rel error {worst_rel:.2e}");
++    }
++    }
+ }
