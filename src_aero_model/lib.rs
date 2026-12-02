@@ -8,6 +8,8 @@
 
 pub use glamx;
 
+#[cfg(not(any(target_arch = "spirv", target_arch = "nvptx64")))]
+pub mod calibrate;
 pub mod model;
 pub mod types;
 
