@@ -1,1 +1,0 @@
-{"rustc":2137345453636079768,"features":"[]","declared_features":"[\"default\", \"std\"]","target":18077926938045032029,"profile":2040997289075261528,"path":15993201546959362860,"deps":[],"local":[{"CheckDepInfo":{"dep_info":"release/.fingerprint/foldhash-13ade093879705ec/dep-lib-foldhash","checksum":false}}],"rustflags":[],"config":8247474407144887393,"compile_kind":0}
