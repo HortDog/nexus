@@ -114,10 +114,12 @@ pub struct AeroParams {
     pub thrusters: u32,
     /// The step's time (s), for the thrusters' lag.
     pub dt: f32,
-    // Three words, not an array: an array in a uniform must start on 16 bytes.
+    /// Where in the `env` buffer each environment's air starts (4 words a batch: wind x, y, z, the
+    /// density) and the thrusters' lags (one a thruster and batch, `t * batches + batch`); its
+    /// controls start at 0. One buffer, so the kernel binds 8 storage buffers, WebGPU's least limit.
+    pub air_offset: u32,
+    pub lag_offset: u32,
     pub _pad0: u32,
-    pub _pad1: u32,
-    pub _pad2: u32,
 }
 
 /// Each body's aero force and torque for this step, from last step's state (NEXUS_FORK.md, Phase 2):
@@ -137,10 +139,8 @@ pub fn gpu_aero_wrenches(
     #[spirv(storage_buffer, descriptor_set = 0, binding = 4)] ranges: &[BodyAeroRange],
     #[spirv(storage_buffer, descriptor_set = 0, binding = 5)] surfaces: &[AeroSurface],
     #[spirv(storage_buffer, descriptor_set = 0, binding = 6)] thrusters: &[Thruster],
-    #[spirv(storage_buffer, descriptor_set = 0, binding = 7)] controls: &[f32],
-    #[spirv(storage_buffer, descriptor_set = 0, binding = 8)] air: &[glamx::Vec4],
-    #[spirv(storage_buffer, descriptor_set = 0, binding = 9)] lagged: &mut [f32],
-    #[spirv(storage_buffer, descriptor_set = 0, binding = 10)] forces: &mut [nexus_rbd_shaders3d::dynamics::Velocity],
+    #[spirv(storage_buffer, descriptor_set = 0, binding = 7)] env: &mut [f32],
+    #[spirv(storage_buffer, descriptor_set = 0, binding = 8)] forces: &mut [nexus_rbd_shaders3d::dynamics::Velocity],
 ) {
     let g = invocation_id.x;
     let nb = params.batches;
@@ -159,24 +159,25 @@ pub fn gpu_aero_wrenches(
         // step's when this runs, before the step, and 0.106 m stale gave the glider 1 N m of
         // pitching moment it does not have (F1.md, 1.6).
         let com = pose.translation + pose.rotation * local_mprops.read(gi).com;
-        let a = air.read(batch as usize);
-        let wind = Vec3::new(a.x, a.y, a.z);
+        let air = (params.air_offset + 4 * batch) as usize;
+        let wind = Vec3::new(env.read(air), env.read(air + 1), env.read(air + 2));
+        let rho = env.read(air + 3);
         let row = (batch * params.controls) as usize;
         for k in 0..range.thr_len {
             let t_index = range.thr_start + k;
             let t = thrusters.read(t_index as usize);
-            let slot = (t_index * nb + batch) as usize;
-            let command = if (t.control as u32) < params.controls { controls.read(row + t.control as usize) } else { 0.0 };
-            let state = lag(lagged.read(slot), command.clamp(0.0, 1.0), params.dt, t.lag);
-            lagged.write(slot, state);
+            let slot = (params.lag_offset + t_index * nb + batch) as usize;
+            let command = if (t.control as u32) < params.controls { env.read(row + t.control as usize) } else { 0.0 };
+            let state = lag(env.read(slot), command.clamp(0.0, 1.0), params.dt, t.lag);
+            env.write(slot, state);
             let (f, tq) = thruster_wrench(pose.rotation, pose.translation, com, t.max_thrust * state, &t);
             force += f;
             torque += tq;
         }
         for k in 0..range.surf_len {
             let s = surfaces.read((range.surf_start + k) as usize);
-            let control = if s.control >= 0 && (s.control as u32) < params.controls { controls.read(row + s.control as usize) } else { 0.0 };
-            let out = surface_forces(pose.rotation, pose.translation, com, v.linear, v.angular, wind, a.w, control, &s);
+            let control = if s.control >= 0 && (s.control as u32) < params.controls { env.read(row + s.control as usize) } else { 0.0 };
+            let out = surface_forces(pose.rotation, pose.translation, com, v.linear, v.angular, wind, rho, control, &s);
             force += out.force;
             torque += out.torque;
         }

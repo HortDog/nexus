@@ -39,9 +39,9 @@ pub struct AeroHook {
     ranges: GpuBuffer<BodyAeroRange>,
     surfaces: GpuBuffer<nexus_aero_shaders3d::AeroSurface>,
     thrusters: GpuBuffer<nexus_aero_shaders3d::Thruster>,
-    controls: GpuBuffer<f32>,
-    air: GpuBuffer<glamx::Vec4>,
-    lagged: GpuBuffer<f32>,
+    /// Each environment's controls, then each batch's air (wind and density), then each thruster's
+    /// lag (`AeroParams`'s offsets).
+    env: GpuBuffer<f32>,
 }
 
 impl AeroHook {
@@ -92,21 +92,29 @@ impl AeroHook {
         }
         let surfaces: Vec<_> = surf.into_iter().map(|x| x.1).collect();
         let thrusters: Vec<_> = thr.into_iter().map(|x| x.1).collect();
+        let controls_len = (model.controls * envs) as u32;
+        let air_offset = controls_len;
+        let lag_offset = air_offset + 4 * nb;
         let params = AeroParams {
             bodies,
             batches: nb,
             controls: model.controls as u32,
             thrusters: thrusters.len() as u32,
             dt: rbd_dt(state),
+            air_offset,
+            lag_offset,
             _pad0: 0,
-            _pad1: 0,
-            _pad2: 0,
         };
         let rw = BufferUsages::STORAGE | BufferUsages::COPY_DST | BufferUsages::COPY_SRC;
         let e = |e: GpuBackendError| format!("{e:?}");
         // A buffer of nothing is not a buffer: one zero entry stands in.
         fn some<T: Copy + bytemuck::Zeroable>(v: Vec<T>) -> Vec<T> {
             if v.is_empty() { vec![T::zeroed()] } else { v }
+        }
+        // Controls 0; still air of 1.225 kg/m^3; lags at rest.
+        let mut env = vec![0.0f32; (lag_offset + params.thrusters * nb) as usize];
+        for b in 0..nb as usize {
+            env[air_offset as usize + 4 * b + 3] = 1.225;
         }
         Ok(AeroHook {
             kernels: AeroKernels::from_backend(backend).map_err(e)?,
@@ -115,26 +123,25 @@ impl AeroHook {
             ranges: backend.init_buffer(&ranges, rw).map_err(e)?,
             surfaces: backend.init_buffer(&some(surfaces), rw).map_err(e)?,
             thrusters: backend.init_buffer(&some(thrusters), rw).map_err(e)?,
-            controls: backend.init_buffer(&some(vec![0.0f32; (model.controls * envs).max(1)]), rw).map_err(e)?,
-            air: backend.init_buffer(&vec![glamx::Vec4::new(0.0, 0.0, 0.0, 1.225); nb.max(1) as usize], rw).map_err(e)?,
-            lagged: backend.init_buffer(&some(vec![0.0f32; (params.thrusters * nb) as usize]), rw).map_err(e)?,
+            env: backend.init_buffer(&some(env), rw).map_err(e)?,
         })
     }
 
     /// Every environment's controls, a row of the model's count an environment (environment-major).
     pub fn set_controls(&mut self, backend: &GpuBackend, controls: &[f32]) -> Result<(), GpuBackendError> {
-        backend.write_buffer(&mut self.controls, 0, controls)
+        backend.write_buffer(&mut self.env, 0, controls)
     }
 
     /// Every environment's wind (m/s, the way it blows to) and the air's density (kg/m^3).
     pub fn set_air(&mut self, backend: &GpuBackend, wind_and_density: &[glamx::Vec4]) -> Result<(), GpuBackendError> {
-        backend.write_buffer(&mut self.air, 0, wind_and_density)
+        let words: Vec<f32> = wind_and_density.iter().flat_map(|a| [a.x, a.y, a.z, a.w]).collect();
+        backend.write_buffer(&mut self.env, self.params.air_offset as u64, &words)
     }
 
     /// Every thruster's lag at a value (0 to 1) in every environment: at its command for a start in
     /// the air, no spin-up from rest.
     pub fn set_lagged(&mut self, backend: &GpuBackend, lagged: &[f32]) -> Result<(), GpuBackendError> {
-        backend.write_buffer(&mut self.lagged, 0, lagged)
+        backend.write_buffer(&mut self.env, self.params.lag_offset as u64, lagged)
     }
 
     /// The forces for the next step from the state now, written into Layer A's `body_forces`:
@@ -156,9 +163,7 @@ impl AeroHook {
             &self.ranges,
             &self.surfaces,
             &self.thrusters,
-            &self.controls,
-            &self.air,
-            &mut self.lagged,
+            &mut self.env,
             forces,
         )?;
         drop(pass);
