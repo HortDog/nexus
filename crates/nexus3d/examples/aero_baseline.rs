@@ -5,10 +5,12 @@
 //!   for a fixed wing with control surfaces).
 //!
 //! Each at 1, 4 and 8 substeps (`RbdSimParams::num_solver_iterations`, the same in every
-//! environment), stepped `--steps` times (default 1000) after 50 steps of warm-up, with no reads
-//! in between and one `synchronize` inside the timed window, so what is timed is the GPU's work
+//! environment), stepped in `--repeats` windows (default 3) of `--steps` steps (default 1000)
+//! after 50 steps of warm-up, with no reads in between and one `synchronize` closing each window, so what is timed is the GPU's work
 //! and not only its submission. Compute graphs are on where the backend has them (CUDA); WebGPU
-//! has none, and its rows say so.
+//! has none, and its rows say so. The median, the least and the most of the windows are
+//! printed. After them the scene is checked: every pose finite, the counts, environment 0's box
+//! against falling freely (A) and its chain's joints holding (B).
 //!
 //! ```text
 //! cargo run --release -p nexus3d --example aero_baseline --features rbd,mpm -- [--envs 4096] [--steps 1000]
@@ -72,22 +74,27 @@ async fn backend() -> GpuBackend {
     }
 }
 
-fn build(scene: Scene, envs: usize, substeps: u32) -> NexusState {
+/// The scene in every environment, and the handles of environment 0's bodies (the root first).
+fn build(scene: Scene, envs: usize, substeps: u32) -> (NexusState, Vec<RigidBodyHandle>) {
     let mut state = NexusState::default();
+    let mut first = Vec::new();
     for env in 0..envs {
         if env > 0 {
             state.add_environment();
         }
+        let mut bodies = Vec::new();
         match scene {
             Scene::A => {
-                state.insert_rigid_body_in(
-                    env,
-                    RigidBodyBuilder::dynamic()
-                        .translation(Vec3::new(0.0, 10.0, 0.0))
-                        .angvel(Vec3::new(0.3, 0.2, 0.1))
-                        .build(),
-                    ColliderBuilder::cuboid(0.2, 0.05, 0.2).build(),
-                    RbdCoupling::None,
+                bodies.push(
+                    state.insert_rigid_body_in(
+                        env,
+                        RigidBodyBuilder::dynamic()
+                            .translation(Vec3::new(0.0, 10.0, 0.0))
+                            .angvel(Vec3::new(0.3, 0.2, 0.1))
+                            .build(),
+                        ColliderBuilder::cuboid(0.2, 0.05, 0.2).build(),
+                        RbdCoupling::None,
+                    ),
                 );
             }
             Scene::B => {
@@ -101,6 +108,7 @@ fn build(scene: Scene, envs: usize, substeps: u32) -> NexusState {
                     ColliderBuilder::cuboid(0.5, 0.1, 0.1).build(),
                     RbdCoupling::None,
                 );
+                bodies.push(parent);
                 for link in 1..6 {
                     let child = state.insert_rigid_body_in(
                         env,
@@ -116,32 +124,172 @@ fn build(scene: Scene, envs: usize, substeps: u32) -> NexusState {
                     state
                         .insert_multibody_joint_in(env, parent, child, joint)
                         .expect("a multibody joint");
+                    bodies.push(child);
                     parent = child;
                 }
             }
+        }
+        if env == 0 {
+            first = bodies;
         }
         let mut params = state.rbd_sim_params(env).expect("the environment's params");
         params.num_solver_iterations = substeps;
         state.set_rbd_sim_params(env, params);
     }
     state.set_compute_graphs_enabled(true);
-    state
+    (state, first)
 }
 
-async fn run(backend: &GpuBackend, scene: Scene, envs: usize, substeps: u32, steps: u32) -> f64 {
-    let mut state = build(scene, envs, substeps);
+const WARM_UP: u32 = 50;
+
+/// Scene B's chain in a Rapier world of its own, stepped `steps` times on the CPU by Rapier:
+/// the root's height, to set beside Nexus's (the same bodies, joints and substeps).
+fn rapier_chain_root(substeps: u32, steps: u32) -> f32 {
+    let mut world = PhysicsWorld::default();
+    world.integration_parameters.num_solver_iterations = substeps as usize;
+    let (root, _) = world.insert(
+        RigidBodyBuilder::dynamic()
+            .translation(Vec3::new(0.0, 10.0, 0.0))
+            .build(),
+        ColliderBuilder::cuboid(0.5, 0.1, 0.1).build(),
+    );
+    let mut parent = root;
+    for link in 1..6 {
+        let (child, _) = world.insert(
+            RigidBodyBuilder::dynamic()
+                .translation(Vec3::new(link as f32 * 0.6, 10.0, 0.0))
+                .build(),
+            ColliderBuilder::cuboid(0.25, 0.05, 0.1).build(),
+        );
+        let joint = RevoluteJointBuilder::new(Vec3::Z)
+            .local_anchor1(Vec3::new(0.3, 0.0, 0.0))
+            .local_anchor2(Vec3::new(-0.3, 0.0, 0.0));
+        world
+            .insert_multibody_joint(parent, child, joint)
+            .expect("a multibody joint");
+        parent = child;
+    }
+    for _ in 0..steps {
+        world.step();
+    }
+    world.bodies[root].translation().y
+}
+
+/// Each timed window's ms a step, after the warm-up; then the scene checked.
+async fn run(
+    backend: &GpuBackend,
+    scene: Scene,
+    envs: usize,
+    substeps: u32,
+    steps: u32,
+    repeats: u32,
+) -> Vec<f64> {
+    let (mut state, first) = build(scene, envs, substeps);
     let mut pipeline = NexusPipeline::default();
     state.finalize(backend).await.expect("finalize");
-    for _ in 0..50 {
-        pipeline.simulate(backend, &mut state, None).await.expect("warm-up step");
+    for _ in 0..WARM_UP {
+        pipeline
+            .simulate(backend, &mut state, None)
+            .await
+            .expect("warm-up step");
     }
     backend.synchronize().expect("synchronize");
-    let t0 = std::time::Instant::now();
-    for _ in 0..steps {
-        pipeline.simulate(backend, &mut state, None).await.expect("step");
+    let mut windows = Vec::new();
+    for _ in 0..repeats {
+        let t0 = std::time::Instant::now();
+        for _ in 0..steps {
+            pipeline
+                .simulate(backend, &mut state, None)
+                .await
+                .expect("step");
+        }
+        backend.synchronize().expect("synchronize");
+        windows.push(t0.elapsed().as_secs_f64() * 1000.0 / steps as f64);
     }
-    backend.synchronize().expect("synchronize");
-    t0.elapsed().as_secs_f64() * 1000.0 / steps as f64
+    check(
+        backend,
+        &state,
+        scene,
+        envs,
+        substeps,
+        WARM_UP + steps * repeats,
+        &first,
+    )
+    .await;
+    windows
+}
+
+/// Is the scene what it says: every pose finite, the counts right, environment 0's box where
+/// falling freely puts it (scene A), its chain's joints holding (scene B).
+async fn check(
+    backend: &GpuBackend,
+    state: &NexusState,
+    scene: Scene,
+    envs: usize,
+    substeps: u32,
+    stepped: u32,
+    first: &[RigidBodyHandle],
+) {
+    let counts = state.counts();
+    let poses = state.read_rigid_body_poses(backend).await;
+    let bad = poses
+        .iter()
+        .filter(|p| !(p.translation.is_finite() && p.rotation.is_finite()))
+        .count();
+    if bad > 0 {
+        println!(
+            "    CHECK FAILED: {bad} of {} poses not finite after {stepped} steps",
+            poses.len()
+        );
+        return;
+    }
+    let per_env = match scene {
+        Scene::A => 1,
+        Scene::B => 6,
+    };
+    assert_eq!(counts.rigid_bodies, envs * per_env, "bodies: {counts:?}");
+    let pose =
+        |h: RigidBodyHandle| poses[state.rigid_body_gpu_index(0, h).expect("index") as usize];
+    match scene {
+        Scene::A => {
+            // Semi-implicit Euler at the substep h, M substeps from rest: y0 - g h^2 M(M+1)/2.
+            let h = (1.0 / 60.0) / substeps as f64;
+            let m = (stepped * substeps) as f64;
+            let expected = 10.0 - 9.81 * h * h * m * (m + 1.0) / 2.0;
+            let y = pose(first[0]).translation.y as f64;
+            println!(
+                "    check: {} bodies; the box at y = {y:.1} m after {stepped} steps, falling freely {expected:.1} m ({:+.2e} of it)",
+                counts.rigid_bodies,
+                (y - expected) / expected.abs()
+            );
+        }
+        Scene::B => {
+            let worst = first
+                .windows(2)
+                .map(|w| {
+                    let a = pose(w[0]).transform_point(Vec3::new(0.3, 0.0, 0.0));
+                    let b = pose(w[1]).transform_point(Vec3::new(-0.3, 0.0, 0.0));
+                    a.distance(b)
+                })
+                .fold(0.0f32, f32::max);
+            println!(
+                "    check: {} bodies, {} multibodies, {} degrees of freedom; the joints' anchors at most {:.2e} m apart; the root at y = {:.1} m",
+                counts.rigid_bodies,
+                counts.multibodies,
+                counts.multibody_dofs,
+                worst,
+                pose(first[0]).translation.y
+            );
+            println!(
+                "    reference: Rapier on the CPU puts the same chain's root at y = {:.1} m",
+                rapier_chain_root(substeps, stepped)
+            );
+            assert_eq!(counts.multibodies, envs, "multibodies: {counts:?}");
+            if worst >= 1e-2 {
+                println!("    CHECK FAILED: a joint has come apart: {worst} m");
+            }
+        }
+    }
 }
 
 fn arg(name: &str, default: u32) -> u32 {
@@ -156,18 +304,33 @@ fn arg(name: &str, default: u32) -> u32 {
 fn main() {
     let envs = arg("--envs", 4096) as usize;
     let steps = arg("--steps", 1000);
+    let repeats = arg("--repeats", 3).max(1);
     pollster::block_on(async {
         let backend = backend().await;
         let graphs = backend.supports_graphs();
-        println!("{envs} environments, {steps} steps after 50 of warm-up, compute graphs: {graphs}");
-        println!("| scene | substeps | ms a step | env-steps a second |");
-        println!("|---|---|---|---|");
-        for scene in [Scene::A, Scene::B] {
+        println!(
+            "{envs} environments, {repeats} windows of {steps} steps after {WARM_UP} of warm-up, compute graphs: {graphs}"
+        );
+        println!(
+            "| scene | substeps | ms a step: median | min | max | env-steps a second (median) |"
+        );
+        println!("|---|---|---|---|---|---|");
+        // `--scene 1` scene A alone, `--scene 2` scene B alone.
+        let scenes: &[Scene] = match arg("--scene", 0) {
+            1 => &[Scene::A],
+            2 => &[Scene::B],
+            _ => &[Scene::A, Scene::B],
+        };
+        for &scene in scenes {
             for substeps in [1, 4, 8] {
-                let ms = run(&backend, scene, envs, substeps, steps).await;
+                let mut ms = run(&backend, scene, envs, substeps, steps, repeats).await;
+                ms.sort_by(f64::total_cmp);
+                let median = ms[ms.len() / 2];
                 println!(
-                    "| {scene:?} | {substeps} | {ms:.3} | {:.0} |",
-                    envs as f64 * 1000.0 / ms
+                    "| {scene:?} | {substeps} | {median:.3} | {:.3} | {:.3} | {:.0} |",
+                    ms[0],
+                    ms[ms.len() - 1],
+                    envs as f64 * 1000.0 / median
                 );
             }
         }
