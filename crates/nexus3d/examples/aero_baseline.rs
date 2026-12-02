@@ -98,14 +98,17 @@ fn build(scene: Scene, envs: usize, substeps: u32) -> (NexusState, Vec<RigidBody
                 );
             }
             Scene::B => {
-                // No contacts: no ground, and a multibody's links do not collide with each
-                // other by default.
+                // No contacts: no ground, and no two bodies touching. A multibody's links do
+                // collide by default (Rapier's self-contacts are on, and so is each joint's
+                // `contacts_enabled`, which Nexus ignores): with a root 1 m long the root and
+                // the first link overlapped by 0.15 m from the start, and Nexus blew the chain
+                // up pushing them apart (`aero_chain_probe`). The root is 0.5 m long.
                 let mut parent = state.insert_rigid_body_in(
                     env,
                     RigidBodyBuilder::dynamic()
                         .translation(Vec3::new(0.0, 10.0, 0.0))
                         .build(),
-                    ColliderBuilder::cuboid(0.5, 0.1, 0.1).build(),
+                    ColliderBuilder::cuboid(0.25, 0.1, 0.1).build(),
                     RbdCoupling::None,
                 );
                 bodies.push(parent);
@@ -151,7 +154,7 @@ fn rapier_chain_root(substeps: u32, steps: u32) -> f32 {
         RigidBodyBuilder::dynamic()
             .translation(Vec3::new(0.0, 10.0, 0.0))
             .build(),
-        ColliderBuilder::cuboid(0.5, 0.1, 0.1).build(),
+        ColliderBuilder::cuboid(0.25, 0.1, 0.1).build(),
     );
     let mut parent = root;
     for link in 1..6 {

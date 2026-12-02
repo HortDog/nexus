@@ -57,3 +57,7 @@ required-features = ["rbd", "mpm"]
 [[example]]
 name = "aero_baseline"
 required-features = ["rbd", "mpm"]
+
+[[example]]
+name = "aero_chain_probe"
+required-features = ["rbd", "mpm"]
