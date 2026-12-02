@@ -17,6 +17,8 @@ members = [
     "crates/nexus_mpm2d",
     "crates/nexus_mpm3d",
     "crates/nexus_python3d",
+    "crates/nexus_aero_shaders3d",
+    "crates/nexus_aero3d",
 ]
 resolver = "2"
 
@@ -75,6 +77,7 @@ crunchy = "0.2.4"
 # member: the MPM shaders only need their types, not their kernels.
 nexus_rbd_shaders2d = { version = "0.7.0", path = "crates/nexus_rbd_shaders2d", default-features = false }
 nexus_rbd_shaders3d = { version = "0.7.0", path = "crates/nexus_rbd_shaders3d", default-features = false }
+nexus_aero_shaders3d = { version = "0.7.0", path = "crates/nexus_aero_shaders3d", default-features = false }
 nexus_mpm_shaders2d = { version = "0.7.0", path = "crates/nexus_mpm_shaders2d" }
 nexus_mpm_shaders3d = { version = "0.7.0", path = "crates/nexus_mpm_shaders3d" }
 

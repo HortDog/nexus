@@ -1,0 +1,45 @@
+[package]
+name = "nexus_aero_shaders3d"
+authors = { workspace = true }
+description = "Aerodynamic surfaces and thrusters for nexus: the force model as plain functions (the GPU kernels and the CPU twin call the same ones), and its kernels (rust-gpu)."
+repository = { workspace = true }
+version = { workspace = true }
+edition = { workspace = true }
+license = { workspace = true }
+readme = { workspace = true }
+exclude = { workspace = true }
+links = "nexus_aero_shaders3d"
+build = "build.rs"
+
+[lib]
+path = "../../src_aero_shaders/lib.rs"
+
+[lints]
+rust.unexpected_cfgs = { level = "warn", check-cfg = [
+    'cfg(target_arch, values("spirv", "nvptx64"))',
+    'cfg(target_arch_is_gpu)',
+] }
+
+[features]
+default = ["entry-points"]
+# Compiles the kernels into the SPIR-V/PTX. The CPU twin, which calls `model` alone, leaves it off.
+entry-points = []
+# khal's too: the kernels' generated CPU path is khal's (1.1 found the shader crate's alone does not reach it).
+cpu = ["khal-std/cpu", "khal/cpu"]
+cpu-parallel = ["cpu", "khal-std/cpu-parallel"]
+cuda = []
+cuda-oxide = ["cuda", "khal-std/cuda-oxide"]
+
+[dependencies]
+khal-std = { workspace = true }
+glamx = { workspace = true }
+
+[build-dependencies]
+khal-std = { workspace = true }
+
+[target.'cfg(not(any(target_arch = "spirv", target_arch = "nvptx64")))'.dependencies]
+bytemuck = { workspace = true }
+khal = { workspace = true }
+
+[target.'cfg(target_arch = "spirv")'.dependencies]
+spirv-std = "0.10"
