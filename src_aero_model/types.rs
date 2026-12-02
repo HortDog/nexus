@@ -9,7 +9,7 @@ use glamx::{Quat, Vec3};
 /// in the body's frame, where its force acts.
 #[repr(C)]
 #[derive(Copy, Clone, Debug, PartialEq)]
-#[cfg_attr(not(target_arch_is_gpu), derive(bytemuck::Pod, bytemuck::Zeroable))]
+#[cfg_attr(not(any(target_arch = "spirv", target_arch = "nvptx64")), derive(bytemuck::Pod, bytemuck::Zeroable))]
 pub struct AeroSurface {
     pub rotation: Quat,
     pub position: Vec3,
@@ -40,7 +40,7 @@ pub struct AeroSurface {
 /// torque about its axis of `torque` metres times its thrust, against its spin.
 #[repr(C)]
 #[derive(Copy, Clone, Debug, PartialEq)]
-#[cfg_attr(not(target_arch_is_gpu), derive(bytemuck::Pod, bytemuck::Zeroable))]
+#[cfg_attr(not(any(target_arch = "spirv", target_arch = "nvptx64")), derive(bytemuck::Pod, bytemuck::Zeroable))]
 pub struct Thruster {
     pub position: Vec3,
     /// N

@@ -1,0 +1,18 @@
+[package]
+name = "nexus_aero_rapier3d"
+authors = { workspace = true }
+description = "The aero model on Rapier: the CPU twin of nexus's GPU aerodynamics, for live play and for machines without a GPU (NEXUS_FORK.md, Phase 6)."
+repository = { workspace = true }
+version = { workspace = true }
+edition = { workspace = true }
+license = { workspace = true }
+readme = { workspace = true }
+exclude = { workspace = true }
+
+[lib]
+path = "../../src_aero_rapier/lib.rs"
+
+[dependencies]
+nexus_aero_model3d = { workspace = true }
+rapier3d = { workspace = true, features = ["default"] }
+glamx = { workspace = true }

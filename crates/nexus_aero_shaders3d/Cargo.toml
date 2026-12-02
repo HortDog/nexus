@@ -31,6 +31,7 @@ cuda = []
 cuda-oxide = ["cuda", "khal-std/cuda-oxide"]
 
 [dependencies]
+nexus_aero_model3d = { workspace = true }
 khal-std = { workspace = true }
 glamx = { workspace = true }
 

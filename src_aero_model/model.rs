@@ -116,7 +116,7 @@ pub fn lag(state: f32, command: f32, dt: f32, tau: f32) -> f32 {
     }
 }
 
-#[cfg(all(test, not(target_arch_is_gpu)))]
+#[cfg(all(test, not(any(target_arch = "spirv", target_arch = "nvptx64"))))]
 mod tests {
     use super::*;
 

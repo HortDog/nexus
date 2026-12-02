@@ -1,0 +1,24 @@
+[package]
+name = "nexus_aero_model3d"
+authors = { workspace = true }
+description = "The aero force model for nexus as plain functions, and its surfaces and thrusters as data: what the GPU kernels (nexus_aero_shaders3d) and the CPU twin (nexus_aero_rapier3d) both call. No GPU runtime."
+repository = { workspace = true }
+version = { workspace = true }
+edition = { workspace = true }
+license = { workspace = true }
+readme = { workspace = true }
+exclude = { workspace = true }
+
+[lib]
+path = "../../src_aero_model/lib.rs"
+
+[lints]
+rust.unexpected_cfgs = { level = "warn", check-cfg = ['cfg(target_arch, values("spirv", "nvptx64"))'] }
+
+[dependencies]
+# The GPU's maths (num_traits' Float over spirv-std's on the GPU); no GPU runtime on the host.
+khal-std = { workspace = true }
+glamx = { workspace = true }
+
+[target.'cfg(not(any(target_arch = "spirv", target_arch = "nvptx64")))'.dependencies]
+bytemuck = { workspace = true }
