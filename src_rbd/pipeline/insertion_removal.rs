@@ -261,6 +261,7 @@ impl RbdState {
             .unwrap(),
             sim_params_cpu: base_sim_params,
             vels: Tensor::vector(backend, &all_vels, rw).unwrap(),
+            body_forces: Tensor::vector(backend, &all_vels, rw).unwrap(),
             #[cfg(feature = "dim3")]
             reset_templates_bodies: None,
             solver_vels: HubState::solver_vels(backend, &all_vels, storage),
@@ -606,6 +607,7 @@ impl RbdState {
                 relocate!(self.local_mprops, staging_local_mprops);
                 relocate!(self.mprops, staging_mprops);
                 relocate!(self.vels, staging_vels);
+                relocate!(self.body_forces, staging_vels);
                 relocate!(self.shapes, staging_shapes);
                 relocate!(self.collision_groups, staging_groups);
                 relocate!(self.collider_materials, staging_materials);

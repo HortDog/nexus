@@ -155,6 +155,10 @@ pub fn gpu_solver_cleanup(
 }
 
 /// Initializes solver velocity increments (gravity, external forces).
+///
+/// Layer A (the aero fork): `body_forces` is each body's force (`linear`, N) and torque (`angular`,
+/// N m) in world axes, interleaved like `vels`, added as `M^-1 F dt` and `I^-1 tau dt` each
+/// substep, as Rapier adds its forces. With every force 0 the increment is gravity's to the bit.
 #[cfg(any(feature = "entry-points", not(target_arch = "spirv")))]
 #[spirv_bindgen]
 #[spirv(compute(threads(64)))]
@@ -165,6 +169,7 @@ pub fn gpu_init_solver_vels_inc(
     #[spirv(uniform, descriptor_set = 0, binding = 2)] params: &RbdSimParams,
     #[spirv(uniform, descriptor_set = 0, binding = 3)] batch_ids: &BatchIndices,
     #[spirv(uniform, descriptor_set = 0, binding = 4)] gravity: &glamx::Vec4,
+    #[spirv(storage_buffer, descriptor_set = 0, binding = 5)] body_forces: &[Velocity],
 ) {
     let i = invocation_id.x;
 
@@ -183,6 +188,17 @@ pub fn gpu_init_solver_vels_inc(
             #[cfg(feature = "dim2")]
             let g = Vector::new(gravity.x, gravity.y);
             solver_vels_inc.at_mut(idx).linear = g * params.dt;
+            if idx < body_forces.len() {
+                let f = body_forces.read(idx);
+                // Only where a force is set: a body with none keeps gravity's increment to the bit
+                // (0 times a negative inverse inertia is -0, which is not +0's bits).
+                if f.linear != Vector::ZERO {
+                    solver_vels_inc.at_mut(idx).linear = g * params.dt + mprops.at(idx).inv_mass * f.linear * params.dt;
+                }
+                if f.angular != AngVector::default() {
+                    solver_vels_inc.at_mut(idx).angular = mprops.at(idx).inv_inertia_mul(f.angular) * params.dt;
+                }
+            }
         }
     }
 }

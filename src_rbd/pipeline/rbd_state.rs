@@ -295,6 +295,9 @@ pub struct RbdState {
     pub(super) local_mprops: Tensor<GpuLocalMassProperties>,
     pub(super) mprops: Tensor<GpuWorldMassProperties>,
     pub(super) vels: Tensor<GpuVelocity>,
+    /// Each body's force (`linear`, N) and torque (`angular`, N m) in world axes, interleaved like
+    /// `vels`, added every substep; 0 unless set (Layer A, the aero fork).
+    pub(super) body_forces: Tensor<GpuVelocity>,
     /// GPU-resident rigid-body reset templates, published by
     /// `publish_reset_templates` and consumed by `reset_envs_from_templates`.
     #[cfg(feature = "dim3")]
@@ -704,6 +707,23 @@ impl RbdState {
     pub fn vels_mut(&mut self) -> &mut Tensor<GpuVelocity> {
         &mut self.vels
     }
+    /// Each body's force and torque, world axes, interleaved like [`Self::vels`]: written by a
+    /// caller (a force hook dispatched into the step's encoder, or a host upload), read every
+    /// substep. Zero-filled at build; moved with the bodies on removal.
+    pub fn body_forces(&self) -> &Tensor<GpuVelocity> {
+        &self.body_forces
+    }
+
+    pub fn body_forces_mut(&mut self) -> &mut Tensor<GpuVelocity> {
+        &mut self.body_forces
+    }
+
+    /// Each body's world-space mass properties (centre of mass, inverse mass and inertia),
+    /// interleaved like [`Self::vels`].
+    pub fn mprops(&self) -> &Tensor<GpuWorldMassProperties> {
+        &self.mprops
+    }
+
 
     /// Live collision-pair count (total across all batches) most recently
     /// harvested by the non-blocking readback in [`RbdPipeline::auto_resize_buffers`](crate::pipeline::RbdPipeline::auto_resize_buffers). Lags the GPU by a

@@ -813,6 +813,7 @@ impl RbdState {
             .unwrap(),
             sim_params_cpu: sim_params,
             vels: Tensor::vector(backend, &all_vels, storage | BufferUsages::COPY_DST).unwrap(),
+            body_forces: Tensor::vector(backend, &vec![GpuVelocity::default(); all_vels.len()], storage | BufferUsages::COPY_DST).unwrap(),
             #[cfg(feature = "dim3")]
             reset_templates_bodies: None,
             solver_vels: HubState::solver_vels(backend, &all_vels, storage),

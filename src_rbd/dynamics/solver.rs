@@ -209,6 +209,8 @@ pub struct SolverArgs<'a> {
     pub batch_indices: &'a Tensor<crate::shaders::utils::BatchIndices>,
     /// The one gravity uniform every rigid-body and multibody kernel reads.
     pub gravity: &'a Tensor<glamx::Vec4>,
+    /// Each body's force and torque (world axes), interleaved like `vels` (Layer A).
+    pub body_forces: &'a Tensor<Velocity>,
     /// Mass-splitting state of the bodies with many contacts.
     pub hubs: &'a mut HubState,
     /// Mass-splitting kernels.
@@ -410,6 +412,7 @@ impl GpuSolver {
                     args.sim_params,
                     args.batch_indices,
                     args.gravity,
+                    args.body_forces,
                 )?;
             }
 

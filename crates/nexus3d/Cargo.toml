@@ -69,3 +69,7 @@ required-features = ["rbd", "mpm"]
 [[example]]
 name = "aero_layer_a_bits"
 required-features = ["rbd", "mpm"]
+
+[[example]]
+name = "aero_layer_a_forces"
+required-features = ["rbd", "mpm"]

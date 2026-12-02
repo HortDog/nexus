@@ -858,6 +858,29 @@ impl NexusState {
         backend.write_buffer(rbd.vels_mut().buffer_mut(), id as u64, &[vel])
     }
 
+    /// Sets a rigid body's force (N) and torque (N m), world axes, added every substep until set again
+    /// (the aero fork's Layer A). Same validity rules as [`Self::set_rigid_body_pose`].
+    #[cfg(feature = "dim3")]
+    pub fn set_rigid_body_force(
+        &mut self,
+        backend: &GpuBackend,
+        env: usize,
+        handle: RigidBodyHandle,
+        force: crate::rbd::math::Vector,
+        torque: crate::rbd::math::AngVector,
+    ) -> Result<(), GpuBackendError> {
+        let Some(id) = self.rigid_body_gpu_index(env, handle) else {
+            return Ok(());
+        };
+        let Some(rbd) = self.rbd.as_mut() else {
+            return Ok(());
+        };
+        let mut f = Self::zero_velocity();
+        f.linear = force;
+        f.angular = torque;
+        backend.write_buffer(rbd.body_forces_mut().buffer_mut(), id as u64, &[f])
+    }
+
     /// Sets the rigid-body timestep of every environment: `dt` seconds per
     /// `simulate` step, split into `substeps` solver substeps. Environments must
     /// share one parameter set, so this applies to all of them. Takes effect at
