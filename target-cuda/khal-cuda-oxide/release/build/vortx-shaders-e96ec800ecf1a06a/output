@@ -1,0 +1,3 @@
+cargo::metadata=manifest_dir=/var/home/horto/.cargo/git/checkouts/vortx-54e7ba108fd82b2c/e7b9add/vortx-shaders
+cargo:rerun-if-changed=build.rs
+cargo::rustc-check-cfg=cfg(target_arch_is_gpu)

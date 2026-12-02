@@ -1,0 +1,1014 @@
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+warning: unused import: `super::types::MultibodyLinkWorkspace`
+  --> crates/nexus_rbd_shaders3d/../../src_rbd_shaders/dynamics/multibody/ws_soa.rs:11:5
+   |
+11 | use super::types::MultibodyLinkWorkspace;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: `nexus_rbd_shaders3d` (lib) generated 1 warning (run `cargo fix --lib -p nexus_rbd_shaders3d` to apply 1 suggestion)
+    Finished `release` profile [optimized] target(s) in 0.14s
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on build directory
+warning: static variable `__smem_workspace_mins` should have an upper case name
+   --> crates/nexus_rbd_shaders3d/../../src_rbd_shaders/broad_phase/lbvh.rs:124:25
+    |
+124 |     #[spirv(workgroup)] workspace_mins: &mut [Vector; 128],
+    |                         ^^^^^^^^^^^^^^
+    |
+    = note: `#[warn(non_upper_case_globals)]` (part of `#[warn(nonstandard_style)]`) on by default
+help: convert the identifier to upper case
+    |
+124 -     #[spirv(workgroup)] workspace_mins: &mut [Vector; 128],
+124 +     #[spirv(workgroup)] __SMEM_WORKSPACE_MINS: &mut [Vector; 128],
+    |
+
+warning: static variable `__smem_workspace_maxs` should have an upper case name
+   --> crates/nexus_rbd_shaders3d/../../src_rbd_shaders/broad_phase/lbvh.rs:125:25
+    |
+125 |     #[spirv(workgroup)] workspace_maxs: &mut [Vector; 128],
+    |                         ^^^^^^^^^^^^^^
+    |
+help: convert the identifier to upper case
+    |
+125 -     #[spirv(workgroup)] workspace_maxs: &mut [Vector; 128],
+125 +     #[spirv(workgroup)] __SMEM_WORKSPACE_MAXS: &mut [Vector; 128],
+    |
+
+warning: static variable `__smem_workspace_mins` should have an upper case name
+   --> crates/nexus_rbd_shaders3d/../../src_rbd_shaders/broad_phase/lbvh.rs:188:25
+    |
+188 |     #[spirv(workgroup)] workspace_mins: &mut [Vector; 64],
+    |                         ^^^^^^^^^^^^^^
+    |
+help: convert the identifier to upper case
+    |
+188 -     #[spirv(workgroup)] workspace_mins: &mut [Vector; 64],
+188 +     #[spirv(workgroup)] __SMEM_WORKSPACE_MINS: &mut [Vector; 64],
+    |
+
+warning: static variable `__smem_workspace_maxs` should have an upper case name
+   --> crates/nexus_rbd_shaders3d/../../src_rbd_shaders/broad_phase/lbvh.rs:189:25
+    |
+189 |     #[spirv(workgroup)] workspace_maxs: &mut [Vector; 64],
+    |                         ^^^^^^^^^^^^^^
+    |
+help: convert the identifier to upper case
+    |
+189 -     #[spirv(workgroup)] workspace_maxs: &mut [Vector; 64],
+189 +     #[spirv(workgroup)] __SMEM_WORKSPACE_MAXS: &mut [Vector; 64],
+    |
+
+warning: static variable `__smem_any_active_flag` should have an upper case name
+   --> crates/nexus_rbd_shaders3d/../../src_rbd_shaders/broad_phase/lbvh.rs:510:25
+    |
+510 |     #[spirv(workgroup)] any_active_flag: &mut [u32; 1],
+    |                         ^^^^^^^^^^^^^^^
+    |
+help: convert the identifier to upper case
+    |
+510 -     #[spirv(workgroup)] any_active_flag: &mut [u32; 1],
+510 +     #[spirv(workgroup)] __SMEM_ANY_ACTIVE_FLAG: &mut [u32; 1],
+    |
+
+warning: static variable `__smem_any_active_flag` should have an upper case name
+   --> crates/nexus_rbd_shaders3d/../../src_rbd_shaders/broad_phase/lbvh.rs:609:25
+    |
+609 |     #[spirv(workgroup)] any_active_flag: &mut [u32; 1],
+    |                         ^^^^^^^^^^^^^^^
+    |
+help: convert the identifier to upper case
+    |
+609 -     #[spirv(workgroup)] any_active_flag: &mut [u32; 1],
+609 +     #[spirv(workgroup)] __SMEM_ANY_ACTIVE_FLAG: &mut [u32; 1],
+    |
+
+warning: static variable `__smem_wg_pairs` should have an upper case name
+   --> crates/nexus_rbd_shaders3d/../../src_rbd_shaders/broad_phase/lbvh.rs:697:25
+    |
+697 |     #[spirv(workgroup)] wg_pairs: &mut [UVec2; PAIRS_PER_THREAD * WORKGROUP_SIZE as usize],
+    |                         ^^^^^^^^
+    |
+help: convert the identifier to upper case
+    |
+697 -     #[spirv(workgroup)] wg_pairs: &mut [UVec2; PAIRS_PER_THREAD * WORKGROUP_SIZE as usize],
+697 +     #[spirv(workgroup)] __SMEM_WG_PAIRS: &mut [UVec2; PAIRS_PER_THREAD * WORKGROUP_SIZE as usize],
+    |
+
+warning: static variable `__smem_wg_scan` should have an upper case name
+   --> crates/nexus_rbd_shaders3d/../../src_rbd_shaders/broad_phase/lbvh.rs:698:25
+    |
+698 |     #[spirv(workgroup)] wg_scan: &mut [u32; WORKGROUP_SIZE as usize],
+    |                         ^^^^^^^
+    |
+help: convert the identifier to upper case
+    |
+698 -     #[spirv(workgroup)] wg_scan: &mut [u32; WORKGROUP_SIZE as usize],
+698 +     #[spirv(workgroup)] __SMEM_WG_SCAN: &mut [u32; WORKGROUP_SIZE as usize],
+    |
+
+warning: static variable `__smem_wg_base` should have an upper case name
+   --> crates/nexus_rbd_shaders3d/../../src_rbd_shaders/broad_phase/lbvh.rs:699:25
+    |
+699 |     #[spirv(workgroup)] wg_base: &mut [u32; 1],
+    |                         ^^^^^^^
+    |
+help: convert the identifier to upper case
+    |
+699 -     #[spirv(workgroup)] wg_base: &mut [u32; 1],
+699 +     #[spirv(workgroup)] __SMEM_WG_BASE: &mut [u32; 1],
+    |
+
+warning: static variable `__smem_sums` should have an upper case name
+   --> crates/nexus_rbd_shaders3d/../../src_rbd_shaders/dynamics/multibody/contact_constraints.rs:263:25
+    |
+263 |     #[spirv(workgroup)] sums: &mut [UVec3; 256],
+    |                         ^^^^
+    |
+help: convert the identifier to upper case
+    |
+263 -     #[spirv(workgroup)] sums: &mut [UVec3; 256],
+263 +     #[spirv(workgroup)] __SMEM_SUMS: &mut [UVec3; 256],
+    |
+
+warning: static variable `__smem_dof_v` should have an upper case name
+    --> crates/nexus_rbd_shaders3d/../../src_rbd_shaders/dynamics/multibody/contact_constraints.rs:1314:25
+     |
+1314 |     #[spirv(workgroup)] dof_v: &mut [f32; MAX_MB_DOFS],
+     |                         ^^^^^
+     |
+help: convert the identifier to upper case
+     |
+1314 -     #[spirv(workgroup)] dof_v: &mut [f32; MAX_MB_DOFS],
+1314 +     #[spirv(workgroup)] __SMEM_DOF_V: &mut [f32; MAX_MB_DOFS],
+     |
+
+warning: static variable `__smem_scratch` should have an upper case name
+    --> crates/nexus_rbd_shaders3d/../../src_rbd_shaders/dynamics/multibody/contact_constraints.rs:1315:25
+     |
+1315 |     #[spirv(workgroup)] scratch: &mut [f32; 64],
+     |                         ^^^^^^^
+     |
+help: convert the identifier to upper case
+     |
+1315 -     #[spirv(workgroup)] scratch: &mut [f32; 64],
+1315 +     #[spirv(workgroup)] __SMEM_SCRATCH: &mut [f32; 64],
+     |
+
+warning: static variable `__smem_delta_shared` should have an upper case name
+    --> crates/nexus_rbd_shaders3d/../../src_rbd_shaders/dynamics/multibody/contact_constraints.rs:1316:25
+     |
+1316 |     #[spirv(workgroup)] delta_shared: &mut f32,
+     |                         ^^^^^^^^^^^^
+     |
+help: convert the identifier to upper case
+     |
+1316 -     #[spirv(workgroup)] delta_shared: &mut f32,
+1316 +     #[spirv(workgroup)] __SMEM_DELTA_SHARED: &mut f32,
+     |
+
+warning: static variable `__smem_mat` should have an upper case name
+   --> crates/nexus_rbd_shaders3d/../../src_rbd_shaders/dynamics/multibody/gravity_and_lu.rs:103:25
+    |
+103 |     #[spirv(workgroup)] mat: &mut [f32; MAX_MB_DOFS * MAX_MB_DOFS],
+    |                         ^^^
+    |
+help: convert the identifier to upper case
+    |
+103 -     #[spirv(workgroup)] mat: &mut [f32; MAX_MB_DOFS * MAX_MB_DOFS],
+103 +     #[spirv(workgroup)] __SMEM_MAT: &mut [f32; MAX_MB_DOFS * MAX_MB_DOFS],
+    |
+
+warning: static variable `__smem_x` should have an upper case name
+   --> crates/nexus_rbd_shaders3d/../../src_rbd_shaders/dynamics/multibody/gravity_and_lu.rs:105:25
+    |
+105 |     #[spirv(workgroup)] x: &mut [f32; MAX_MB_DOFS],
+    |                         ^
+    |
+help: convert the identifier to upper case
+    |
+105 -     #[spirv(workgroup)] x: &mut [f32; MAX_MB_DOFS],
+105 +     #[spirv(workgroup)] __SMEM_X: &mut [f32; MAX_MB_DOFS],
+    |
+
+warning: static variable `__smem_partial` should have an upper case name
+   --> crates/nexus_rbd_shaders3d/../../src_rbd_shaders/dynamics/multibody/gravity_and_lu.rs:107:25
+    |
+107 |     #[spirv(workgroup)] partial: &mut [f32; LANES as usize],
+    |                         ^^^^^^^
+    |
+help: convert the identifier to upper case
+    |
+107 -     #[spirv(workgroup)] partial: &mut [f32; LANES as usize],
+107 +     #[spirv(workgroup)] __SMEM_PARTIAL: &mut [f32; LANES as usize],
+    |
+
+warning: static variable `__smem_pivot_row_shared` should have an upper case name
+   --> crates/nexus_rbd_shaders3d/../../src_rbd_shaders/dynamics/multibody/gravity_and_lu.rs:109:25
+    |
+109 |     #[spirv(workgroup)] pivot_row_shared: &mut u32,
+    |                         ^^^^^^^^^^^^^^^^
+    |
+help: convert the identifier to upper case
+    |
+109 -     #[spirv(workgroup)] pivot_row_shared: &mut u32,
+109 +     #[spirv(workgroup)] __SMEM_PIVOT_ROW_SHARED: &mut u32,
+    |
+
+warning: static variable `__smem_inv_akk_shared` should have an upper case name
+   --> crates/nexus_rbd_shaders3d/../../src_rbd_shaders/dynamics/multibody/gravity_and_lu.rs:110:25
+    |
+110 |     #[spirv(workgroup)] inv_akk_shared: &mut f32,
+    |                         ^^^^^^^^^^^^^^
+    |
+help: convert the identifier to upper case
+    |
+110 -     #[spirv(workgroup)] inv_akk_shared: &mut f32,
+110 +     #[spirv(workgroup)] __SMEM_INV_AKK_SHARED: &mut f32,
+    |
+
+warning: static variable `__smem_mat` should have an upper case name
+    --> crates/nexus_rbd_shaders3d/../../src_rbd_shaders/dynamics/multibody/gravity_and_lu.rs:996:33
+     |
+ 996 |               #[spirv(workgroup)] mat: &mut [f32; $matn],
+     |                                   ^^^
+...
+1026 | / gravity_and_lu_packed_entry!(
+1027 | |     /// We have `max_ndofs ≤ 8` => 8 multibodies per workgroup.
+1028 | |     gpu_mb_gravity_and_lu_t8, 8u32, 512, 8
+1029 | | );
+     | |_- in this macro invocation
+     |
+     = note: this warning originates in the macro `gravity_and_lu_packed_entry` (in Nightly builds, run with -Z macro-backtrace for more info)
+help: convert the identifier to upper case
+     |
+ 996 -             #[spirv(workgroup)] mat: &mut [f32; $matn],
+ 996 +             #[spirv(workgroup)] __SMEM_MAT: &mut [f32; $matn],
+     |
+
+warning: static variable `__smem_x` should have an upper case name
+    --> crates/nexus_rbd_shaders3d/../../src_rbd_shaders/dynamics/multibody/gravity_and_lu.rs:997:33
+     |
+ 997 |               #[spirv(workgroup)] x: &mut [f32; 64],
+     |                                   ^
+...
+1026 | / gravity_and_lu_packed_entry!(
+1027 | |     /// We have `max_ndofs ≤ 8` => 8 multibodies per workgroup.
+1028 | |     gpu_mb_gravity_and_lu_t8, 8u32, 512, 8
+1029 | | );
+     | |_- in this macro invocation
+     |
+     = note: this warning originates in the macro `gravity_and_lu_packed_entry` (in Nightly builds, run with -Z macro-backtrace for more info)
+help: convert the identifier to upper case
+     |
+ 997 -             #[spirv(workgroup)] x: &mut [f32; 64],
+ 997 +             #[spirv(workgroup)] __SMEM_X: &mut [f32; 64],
+     |
+
+warning: static variable `__smem_partial` should have an upper case name
+    --> crates/nexus_rbd_shaders3d/../../src_rbd_shaders/dynamics/multibody/gravity_and_lu.rs:998:33
+     |
+ 998 |               #[spirv(workgroup)] partial: &mut [f32; 64],
+     |                                   ^^^^^^^
+...
+1026 | / gravity_and_lu_packed_entry!(
+1027 | |     /// We have `max_ndofs ≤ 8` => 8 multibodies per workgroup.
+1028 | |     gpu_mb_gravity_and_lu_t8, 8u32, 512, 8
+1029 | | );
+     | |_- in this macro invocation
+     |
+     = note: this warning originates in the macro `gravity_and_lu_packed_entry` (in Nightly builds, run with -Z macro-backtrace for more info)
+help: convert the identifier to upper case
+     |
+ 998 -             #[spirv(workgroup)] partial: &mut [f32; 64],
+ 998 +             #[spirv(workgroup)] __SMEM_PARTIAL: &mut [f32; 64],
+     |
+
+warning: static variable `__smem_pivot_row_shared` should have an upper case name
+    --> crates/nexus_rbd_shaders3d/../../src_rbd_shaders/dynamics/multibody/gravity_and_lu.rs:999:33
+     |
+ 999 |               #[spirv(workgroup)] pivot_row_shared: &mut [u32; $slots],
+     |                                   ^^^^^^^^^^^^^^^^
+...
+1026 | / gravity_and_lu_packed_entry!(
+1027 | |     /// We have `max_ndofs ≤ 8` => 8 multibodies per workgroup.
+1028 | |     gpu_mb_gravity_and_lu_t8, 8u32, 512, 8
+1029 | | );
+     | |_- in this macro invocation
+     |
+     = note: this warning originates in the macro `gravity_and_lu_packed_entry` (in Nightly builds, run with -Z macro-backtrace for more info)
+help: convert the identifier to upper case
+     |
+ 999 -             #[spirv(workgroup)] pivot_row_shared: &mut [u32; $slots],
+ 999 +             #[spirv(workgroup)] __SMEM_PIVOT_ROW_SHARED: &mut [u32; $slots],
+     |
+
+warning: static variable `__smem_inv_akk_shared` should have an upper case name
+    --> crates/nexus_rbd_shaders3d/../../src_rbd_shaders/dynamics/multibody/gravity_and_lu.rs:1000:33
+     |
+1000 |               #[spirv(workgroup)] inv_akk_shared: &mut [f32; $slots],
+     |                                   ^^^^^^^^^^^^^^
+...
+1026 | / gravity_and_lu_packed_entry!(
+1027 | |     /// We have `max_ndofs ≤ 8` => 8 multibodies per workgroup.
+1028 | |     gpu_mb_gravity_and_lu_t8, 8u32, 512, 8
+1029 | | );
+     | |_- in this macro invocation
+     |
+     = note: this warning originates in the macro `gravity_and_lu_packed_entry` (in Nightly builds, run with -Z macro-backtrace for more info)
+help: convert the identifier to upper case
+     |
+1000 -             #[spirv(workgroup)] inv_akk_shared: &mut [f32; $slots],
+1000 +             #[spirv(workgroup)] __SMEM_INV_AKK_SHARED: &mut [f32; $slots],
+     |
+
+warning: static variable `__smem_mat` should have an upper case name
+    --> crates/nexus_rbd_shaders3d/../../src_rbd_shaders/dynamics/multibody/gravity_and_lu.rs:996:33
+     |
+ 996 |               #[spirv(workgroup)] mat: &mut [f32; $matn],
+     |                                   ^^^
+...
+1030 | / gravity_and_lu_packed_entry!(
+1031 | |     /// We have `max_ndofs ≤ 16` => 4 multibodies per workgroup.
+1032 | |     gpu_mb_gravity_and_lu_t16, 16u32, 1024, 4
+1033 | | );
+     | |_- in this macro invocation
+     |
+     = note: this warning originates in the macro `gravity_and_lu_packed_entry` (in Nightly builds, run with -Z macro-backtrace for more info)
+help: convert the identifier to upper case
+     |
+ 996 -             #[spirv(workgroup)] mat: &mut [f32; $matn],
+ 996 +             #[spirv(workgroup)] __SMEM_MAT: &mut [f32; $matn],
+     |
+
+warning: static variable `__smem_x` should have an upper case name
+    --> crates/nexus_rbd_shaders3d/../../src_rbd_shaders/dynamics/multibody/gravity_and_lu.rs:997:33
+     |
+ 997 |               #[spirv(workgroup)] x: &mut [f32; 64],
+     |                                   ^
+...
+1030 | / gravity_and_lu_packed_entry!(
+1031 | |     /// We have `max_ndofs ≤ 16` => 4 multibodies per workgroup.
+1032 | |     gpu_mb_gravity_and_lu_t16, 16u32, 1024, 4
+1033 | | );
+     | |_- in this macro invocation
+     |
+     = note: this warning originates in the macro `gravity_and_lu_packed_entry` (in Nightly builds, run with -Z macro-backtrace for more info)
+help: convert the identifier to upper case
+     |
+ 997 -             #[spirv(workgroup)] x: &mut [f32; 64],
+ 997 +             #[spirv(workgroup)] __SMEM_X: &mut [f32; 64],
+     |
+
+warning: static variable `__smem_partial` should have an upper case name
+    --> crates/nexus_rbd_shaders3d/../../src_rbd_shaders/dynamics/multibody/gravity_and_lu.rs:998:33
+     |
+ 998 |               #[spirv(workgroup)] partial: &mut [f32; 64],
+     |                                   ^^^^^^^
+...
+1030 | / gravity_and_lu_packed_entry!(
+1031 | |     /// We have `max_ndofs ≤ 16` => 4 multibodies per workgroup.
+1032 | |     gpu_mb_gravity_and_lu_t16, 16u32, 1024, 4
+1033 | | );
+     | |_- in this macro invocation
+     |
+     = note: this warning originates in the macro `gravity_and_lu_packed_entry` (in Nightly builds, run with -Z macro-backtrace for more info)
+help: convert the identifier to upper case
+     |
+ 998 -             #[spirv(workgroup)] partial: &mut [f32; 64],
+ 998 +             #[spirv(workgroup)] __SMEM_PARTIAL: &mut [f32; 64],
+     |
+
+warning: static variable `__smem_pivot_row_shared` should have an upper case name
+    --> crates/nexus_rbd_shaders3d/../../src_rbd_shaders/dynamics/multibody/gravity_and_lu.rs:999:33
+     |
+ 999 |               #[spirv(workgroup)] pivot_row_shared: &mut [u32; $slots],
+     |                                   ^^^^^^^^^^^^^^^^
+...
+1030 | / gravity_and_lu_packed_entry!(
+1031 | |     /// We have `max_ndofs ≤ 16` => 4 multibodies per workgroup.
+1032 | |     gpu_mb_gravity_and_lu_t16, 16u32, 1024, 4
+1033 | | );
+     | |_- in this macro invocation
+     |
+     = note: this warning originates in the macro `gravity_and_lu_packed_entry` (in Nightly builds, run with -Z macro-backtrace for more info)
+help: convert the identifier to upper case
+     |
+ 999 -             #[spirv(workgroup)] pivot_row_shared: &mut [u32; $slots],
+ 999 +             #[spirv(workgroup)] __SMEM_PIVOT_ROW_SHARED: &mut [u32; $slots],
+     |
+
+warning: static variable `__smem_inv_akk_shared` should have an upper case name
+    --> crates/nexus_rbd_shaders3d/../../src_rbd_shaders/dynamics/multibody/gravity_and_lu.rs:1000:33
+     |
+1000 |               #[spirv(workgroup)] inv_akk_shared: &mut [f32; $slots],
+     |                                   ^^^^^^^^^^^^^^
+...
+1030 | / gravity_and_lu_packed_entry!(
+1031 | |     /// We have `max_ndofs ≤ 16` => 4 multibodies per workgroup.
+1032 | |     gpu_mb_gravity_and_lu_t16, 16u32, 1024, 4
+1033 | | );
+     | |_- in this macro invocation
+     |
+     = note: this warning originates in the macro `gravity_and_lu_packed_entry` (in Nightly builds, run with -Z macro-backtrace for more info)
+help: convert the identifier to upper case
+     |
+1000 -             #[spirv(workgroup)] inv_akk_shared: &mut [f32; $slots],
+1000 +             #[spirv(workgroup)] __SMEM_INV_AKK_SHARED: &mut [f32; $slots],
+     |
+
+warning: static variable `__smem_mat` should have an upper case name
+    --> crates/nexus_rbd_shaders3d/../../src_rbd_shaders/dynamics/multibody/gravity_and_lu.rs:996:33
+     |
+ 996 |               #[spirv(workgroup)] mat: &mut [f32; $matn],
+     |                                   ^^^
+...
+1034 | / gravity_and_lu_packed_entry!(
+1035 | |     /// We have `max_ndofs ≤ 32` => 2 multibodies per workgroup.
+1036 | |     gpu_mb_gravity_and_lu_t32, 32u32, 2048, 2
+1037 | | );
+     | |_- in this macro invocation
+     |
+     = note: this warning originates in the macro `gravity_and_lu_packed_entry` (in Nightly builds, run with -Z macro-backtrace for more info)
+help: convert the identifier to upper case
+     |
+ 996 -             #[spirv(workgroup)] mat: &mut [f32; $matn],
+ 996 +             #[spirv(workgroup)] __SMEM_MAT: &mut [f32; $matn],
+     |
+
+warning: static variable `__smem_x` should have an upper case name
+    --> crates/nexus_rbd_shaders3d/../../src_rbd_shaders/dynamics/multibody/gravity_and_lu.rs:997:33
+     |
+ 997 |               #[spirv(workgroup)] x: &mut [f32; 64],
+     |                                   ^
+...
+1034 | / gravity_and_lu_packed_entry!(
+1035 | |     /// We have `max_ndofs ≤ 32` => 2 multibodies per workgroup.
+1036 | |     gpu_mb_gravity_and_lu_t32, 32u32, 2048, 2
+1037 | | );
+     | |_- in this macro invocation
+     |
+     = note: this warning originates in the macro `gravity_and_lu_packed_entry` (in Nightly builds, run with -Z macro-backtrace for more info)
+help: convert the identifier to upper case
+     |
+ 997 -             #[spirv(workgroup)] x: &mut [f32; 64],
+ 997 +             #[spirv(workgroup)] __SMEM_X: &mut [f32; 64],
+     |
+
+warning: static variable `__smem_partial` should have an upper case name
+    --> crates/nexus_rbd_shaders3d/../../src_rbd_shaders/dynamics/multibody/gravity_and_lu.rs:998:33
+     |
+ 998 |               #[spirv(workgroup)] partial: &mut [f32; 64],
+     |                                   ^^^^^^^
+...
+1034 | / gravity_and_lu_packed_entry!(
+1035 | |     /// We have `max_ndofs ≤ 32` => 2 multibodies per workgroup.
+1036 | |     gpu_mb_gravity_and_lu_t32, 32u32, 2048, 2
+1037 | | );
+     | |_- in this macro invocation
+     |
+     = note: this warning originates in the macro `gravity_and_lu_packed_entry` (in Nightly builds, run with -Z macro-backtrace for more info)
+help: convert the identifier to upper case
+     |
+ 998 -             #[spirv(workgroup)] partial: &mut [f32; 64],
+ 998 +             #[spirv(workgroup)] __SMEM_PARTIAL: &mut [f32; 64],
+     |
+
+warning: static variable `__smem_pivot_row_shared` should have an upper case name
+    --> crates/nexus_rbd_shaders3d/../../src_rbd_shaders/dynamics/multibody/gravity_and_lu.rs:999:33
+     |
+ 999 |               #[spirv(workgroup)] pivot_row_shared: &mut [u32; $slots],
+     |                                   ^^^^^^^^^^^^^^^^
+...
+1034 | / gravity_and_lu_packed_entry!(
+1035 | |     /// We have `max_ndofs ≤ 32` => 2 multibodies per workgroup.
+1036 | |     gpu_mb_gravity_and_lu_t32, 32u32, 2048, 2
+1037 | | );
+     | |_- in this macro invocation
+     |
+     = note: this warning originates in the macro `gravity_and_lu_packed_entry` (in Nightly builds, run with -Z macro-backtrace for more info)
+help: convert the identifier to upper case
+     |
+ 999 -             #[spirv(workgroup)] pivot_row_shared: &mut [u32; $slots],
+ 999 +             #[spirv(workgroup)] __SMEM_PIVOT_ROW_SHARED: &mut [u32; $slots],
+     |
+
+warning: static variable `__smem_inv_akk_shared` should have an upper case name
+    --> crates/nexus_rbd_shaders3d/../../src_rbd_shaders/dynamics/multibody/gravity_and_lu.rs:1000:33
+     |
+1000 |               #[spirv(workgroup)] inv_akk_shared: &mut [f32; $slots],
+     |                                   ^^^^^^^^^^^^^^
+...
+1034 | / gravity_and_lu_packed_entry!(
+1035 | |     /// We have `max_ndofs ≤ 32` => 2 multibodies per workgroup.
+1036 | |     gpu_mb_gravity_and_lu_t32, 32u32, 2048, 2
+1037 | | );
+     | |_- in this macro invocation
+     |
+     = note: this warning originates in the macro `gravity_and_lu_packed_entry` (in Nightly builds, run with -Z macro-backtrace for more info)
+help: convert the identifier to upper case
+     |
+1000 -             #[spirv(workgroup)] inv_akk_shared: &mut [f32; $slots],
+1000 +             #[spirv(workgroup)] __SMEM_INV_AKK_SHARED: &mut [f32; $slots],
+     |
+
+warning: static variable `__smem_partial` should have an upper case name
+   --> crates/nexus_rbd_shaders3d/../../src_rbd_shaders/dynamics/multibody/impulse_joint_constraints/kernels.rs:193:25
+    |
+193 |     #[spirv(workgroup)] partial: &mut [f32; LANES as usize],
+    |                         ^^^^^^^
+    |
+help: convert the identifier to upper case
+    |
+193 -     #[spirv(workgroup)] partial: &mut [f32; LANES as usize],
+193 +     #[spirv(workgroup)] __SMEM_PARTIAL: &mut [f32; LANES as usize],
+    |
+
+warning: static variable `__smem_scratch` should have an upper case name
+  --> crates/nexus_rbd_shaders3d/../../src_rbd_shaders/dynamics/multibody/solve_constraints.rs:50:25
+   |
+50 |     #[spirv(workgroup)] scratch: &mut [u32; LANES as usize],
+   |                         ^^^^^^^
+   |
+help: convert the identifier to upper case
+   |
+50 -     #[spirv(workgroup)] scratch: &mut [u32; LANES as usize],
+50 +     #[spirv(workgroup)] __SMEM_SCRATCH: &mut [u32; LANES as usize],
+   |
+
+warning: static variable `__smem_dof_v` should have an upper case name
+   --> crates/nexus_rbd_shaders3d/../../src_rbd_shaders/dynamics/multibody/solve_constraints.rs:106:33
+    |
+106 |             #[spirv(workgroup)] dof_v: &mut [f32; MAX_MB_DOFS],
+    |                                 ^^^^^
+...
+445 | solve_constraints_entry!(gpu_mb_solve_constraints, 64, false);
+    | ------------------------------------------------------------- in this macro invocation
+    |
+    = note: this warning originates in the macro `solve_constraints_entry` (in Nightly builds, run with -Z macro-backtrace for more info)
+help: convert the identifier to upper case
+    |
+106 -             #[spirv(workgroup)] dof_v: &mut [f32; MAX_MB_DOFS],
+106 +             #[spirv(workgroup)] __SMEM_DOF_V: &mut [f32; MAX_MB_DOFS],
+    |
+
+warning: static variable `__smem_scratch` should have an upper case name
+   --> crates/nexus_rbd_shaders3d/../../src_rbd_shaders/dynamics/multibody/solve_constraints.rs:107:33
+    |
+107 |             #[spirv(workgroup)] scratch: &mut [f32; $lanes as usize],
+    |                                 ^^^^^^^
+...
+445 | solve_constraints_entry!(gpu_mb_solve_constraints, 64, false);
+    | ------------------------------------------------------------- in this macro invocation
+    |
+    = note: this warning originates in the macro `solve_constraints_entry` (in Nightly builds, run with -Z macro-backtrace for more info)
+help: convert the identifier to upper case
+    |
+107 -             #[spirv(workgroup)] scratch: &mut [f32; $lanes as usize],
+107 +             #[spirv(workgroup)] __SMEM_SCRATCH: &mut [f32; $lanes as usize],
+    |
+
+warning: static variable `__smem_delta_shared` should have an upper case name
+   --> crates/nexus_rbd_shaders3d/../../src_rbd_shaders/dynamics/multibody/solve_constraints.rs:108:33
+    |
+108 |             #[spirv(workgroup)] delta_shared: &mut f32,
+    |                                 ^^^^^^^^^^^^
+...
+445 | solve_constraints_entry!(gpu_mb_solve_constraints, 64, false);
+    | ------------------------------------------------------------- in this macro invocation
+    |
+    = note: this warning originates in the macro `solve_constraints_entry` (in Nightly builds, run with -Z macro-backtrace for more info)
+help: convert the identifier to upper case
+    |
+108 -             #[spirv(workgroup)] delta_shared: &mut f32,
+108 +             #[spirv(workgroup)] __SMEM_DELTA_SHARED: &mut f32,
+    |
+
+warning: static variable `__smem_delta2_shared` should have an upper case name
+   --> crates/nexus_rbd_shaders3d/../../src_rbd_shaders/dynamics/multibody/solve_constraints.rs:109:33
+    |
+109 |             #[spirv(workgroup)] delta2_shared: &mut f32,
+    |                                 ^^^^^^^^^^^^^
+...
+445 | solve_constraints_entry!(gpu_mb_solve_constraints, 64, false);
+    | ------------------------------------------------------------- in this macro invocation
+    |
+    = note: this warning originates in the macro `solve_constraints_entry` (in Nightly builds, run with -Z macro-backtrace for more info)
+help: convert the identifier to upper case
+    |
+109 -             #[spirv(workgroup)] delta2_shared: &mut f32,
+109 +             #[spirv(workgroup)] __SMEM_DELTA2_SHARED: &mut f32,
+    |
+
+warning: static variable `__smem_dof_v` should have an upper case name
+   --> crates/nexus_rbd_shaders3d/../../src_rbd_shaders/dynamics/multibody/solve_constraints.rs:106:33
+    |
+106 |             #[spirv(workgroup)] dof_v: &mut [f32; MAX_MB_DOFS],
+    |                                 ^^^^^
+...
+446 | solve_constraints_entry!(gpu_mb_solve_constraints_32, 32, false);
+    | ---------------------------------------------------------------- in this macro invocation
+    |
+    = note: this warning originates in the macro `solve_constraints_entry` (in Nightly builds, run with -Z macro-backtrace for more info)
+help: convert the identifier to upper case
+    |
+106 -             #[spirv(workgroup)] dof_v: &mut [f32; MAX_MB_DOFS],
+106 +             #[spirv(workgroup)] __SMEM_DOF_V: &mut [f32; MAX_MB_DOFS],
+    |
+
+warning: static variable `__smem_scratch` should have an upper case name
+   --> crates/nexus_rbd_shaders3d/../../src_rbd_shaders/dynamics/multibody/solve_constraints.rs:107:33
+    |
+107 |             #[spirv(workgroup)] scratch: &mut [f32; $lanes as usize],
+    |                                 ^^^^^^^
+...
+446 | solve_constraints_entry!(gpu_mb_solve_constraints_32, 32, false);
+    | ---------------------------------------------------------------- in this macro invocation
+    |
+    = note: this warning originates in the macro `solve_constraints_entry` (in Nightly builds, run with -Z macro-backtrace for more info)
+help: convert the identifier to upper case
+    |
+107 -             #[spirv(workgroup)] scratch: &mut [f32; $lanes as usize],
+107 +             #[spirv(workgroup)] __SMEM_SCRATCH: &mut [f32; $lanes as usize],
+    |
+
+warning: static variable `__smem_delta_shared` should have an upper case name
+   --> crates/nexus_rbd_shaders3d/../../src_rbd_shaders/dynamics/multibody/solve_constraints.rs:108:33
+    |
+108 |             #[spirv(workgroup)] delta_shared: &mut f32,
+    |                                 ^^^^^^^^^^^^
+...
+446 | solve_constraints_entry!(gpu_mb_solve_constraints_32, 32, false);
+    | ---------------------------------------------------------------- in this macro invocation
+    |
+    = note: this warning originates in the macro `solve_constraints_entry` (in Nightly builds, run with -Z macro-backtrace for more info)
+help: convert the identifier to upper case
+    |
+108 -             #[spirv(workgroup)] delta_shared: &mut f32,
+108 +             #[spirv(workgroup)] __SMEM_DELTA_SHARED: &mut f32,
+    |
+
+warning: static variable `__smem_delta2_shared` should have an upper case name
+   --> crates/nexus_rbd_shaders3d/../../src_rbd_shaders/dynamics/multibody/solve_constraints.rs:109:33
+    |
+109 |             #[spirv(workgroup)] delta2_shared: &mut f32,
+    |                                 ^^^^^^^^^^^^^
+...
+446 | solve_constraints_entry!(gpu_mb_solve_constraints_32, 32, false);
+    | ---------------------------------------------------------------- in this macro invocation
+    |
+    = note: this warning originates in the macro `solve_constraints_entry` (in Nightly builds, run with -Z macro-backtrace for more info)
+help: convert the identifier to upper case
+    |
+109 -             #[spirv(workgroup)] delta2_shared: &mut f32,
+109 +             #[spirv(workgroup)] __SMEM_DELTA2_SHARED: &mut f32,
+    |
+
+warning: static variable `__smem_dof_v` should have an upper case name
+   --> crates/nexus_rbd_shaders3d/../../src_rbd_shaders/dynamics/multibody/solve_constraints.rs:106:33
+    |
+106 |             #[spirv(workgroup)] dof_v: &mut [f32; MAX_MB_DOFS],
+    |                                 ^^^^^
+...
+447 | solve_constraints_entry!(gpu_mb_solve_constraints_simd, 32, true);
+    | ----------------------------------------------------------------- in this macro invocation
+    |
+    = note: this warning originates in the macro `solve_constraints_entry` (in Nightly builds, run with -Z macro-backtrace for more info)
+help: convert the identifier to upper case
+    |
+106 -             #[spirv(workgroup)] dof_v: &mut [f32; MAX_MB_DOFS],
+106 +             #[spirv(workgroup)] __SMEM_DOF_V: &mut [f32; MAX_MB_DOFS],
+    |
+
+warning: static variable `__smem_scratch` should have an upper case name
+   --> crates/nexus_rbd_shaders3d/../../src_rbd_shaders/dynamics/multibody/solve_constraints.rs:107:33
+    |
+107 |             #[spirv(workgroup)] scratch: &mut [f32; $lanes as usize],
+    |                                 ^^^^^^^
+...
+447 | solve_constraints_entry!(gpu_mb_solve_constraints_simd, 32, true);
+    | ----------------------------------------------------------------- in this macro invocation
+    |
+    = note: this warning originates in the macro `solve_constraints_entry` (in Nightly builds, run with -Z macro-backtrace for more info)
+help: convert the identifier to upper case
+    |
+107 -             #[spirv(workgroup)] scratch: &mut [f32; $lanes as usize],
+107 +             #[spirv(workgroup)] __SMEM_SCRATCH: &mut [f32; $lanes as usize],
+    |
+
+warning: static variable `__smem_delta_shared` should have an upper case name
+   --> crates/nexus_rbd_shaders3d/../../src_rbd_shaders/dynamics/multibody/solve_constraints.rs:108:33
+    |
+108 |             #[spirv(workgroup)] delta_shared: &mut f32,
+    |                                 ^^^^^^^^^^^^
+...
+447 | solve_constraints_entry!(gpu_mb_solve_constraints_simd, 32, true);
+    | ----------------------------------------------------------------- in this macro invocation
+    |
+    = note: this warning originates in the macro `solve_constraints_entry` (in Nightly builds, run with -Z macro-backtrace for more info)
+help: convert the identifier to upper case
+    |
+108 -             #[spirv(workgroup)] delta_shared: &mut f32,
+108 +             #[spirv(workgroup)] __SMEM_DELTA_SHARED: &mut f32,
+    |
+
+warning: static variable `__smem_delta2_shared` should have an upper case name
+   --> crates/nexus_rbd_shaders3d/../../src_rbd_shaders/dynamics/multibody/solve_constraints.rs:109:33
+    |
+109 |             #[spirv(workgroup)] delta2_shared: &mut f32,
+    |                                 ^^^^^^^^^^^^^
+...
+447 | solve_constraints_entry!(gpu_mb_solve_constraints_simd, 32, true);
+    | ----------------------------------------------------------------- in this macro invocation
+    |
+    = note: this warning originates in the macro `solve_constraints_entry` (in Nightly builds, run with -Z macro-backtrace for more info)
+help: convert the identifier to upper case
+    |
+109 -             #[spirv(workgroup)] delta2_shared: &mut f32,
+109 +             #[spirv(workgroup)] __SMEM_DELTA2_SHARED: &mut f32,
+    |
+
+warning: static variable `__smem_inverse` should have an upper case name
+   --> crates/nexus_rbd_shaders3d/../../src_rbd_shaders/dynamics/multibody/joint_columns_simd.rs:119:25
+    |
+119 |     #[spirv(workgroup)] inverse: &mut [f32; 1024],
+    |                         ^^^^^^^
+    |
+help: convert the identifier to upper case
+    |
+119 -     #[spirv(workgroup)] inverse: &mut [f32; 1024],
+119 +     #[spirv(workgroup)] __SMEM_INVERSE: &mut [f32; 1024],
+    |
+
+warning: static variable `__smem_slot_meta` should have an upper case name
+   --> crates/nexus_rbd_shaders3d/../../src_rbd_shaders/dynamics/multibody/joint_columns_simd.rs:120:25
+    |
+120 |     #[spirv(workgroup)] slot_meta: &mut [Vec4; 64],
+    |                         ^^^^^^^^^
+    |
+help: convert the identifier to upper case
+    |
+120 -     #[spirv(workgroup)] slot_meta: &mut [Vec4; 64],
+120 +     #[spirv(workgroup)] __SMEM_SLOT_META: &mut [Vec4; 64],
+    |
+
+warning: static variable `__smem_shared_vals` should have an upper case name
+   --> crates/nexus_rbd_shaders3d/../../src_rbd_shaders/dynamics/multibody/substeps_simd.rs:536:25
+    |
+536 |     #[spirv(workgroup)] shared_vals: &mut [f32; 128],
+    |                         ^^^^^^^^^^^
+    |
+help: convert the identifier to upper case
+    |
+536 -     #[spirv(workgroup)] shared_vals: &mut [f32; 128],
+536 +     #[spirv(workgroup)] __SMEM_SHARED_VALS: &mut [f32; 128],
+    |
+
+warning: static variable `__smem_shared_words` should have an upper case name
+   --> crates/nexus_rbd_shaders3d/../../src_rbd_shaders/dynamics/multibody/substeps_simd.rs:537:25
+    |
+537 |     #[spirv(workgroup)] shared_words: &mut [u32; 128],
+    |                         ^^^^^^^^^^^^
+    |
+help: convert the identifier to upper case
+    |
+537 -     #[spirv(workgroup)] shared_words: &mut [u32; 128],
+537 +     #[spirv(workgroup)] __SMEM_SHARED_WORDS: &mut [u32; 128],
+    |
+
+warning: static variable `__smem_active_rows` should have an upper case name
+   --> crates/nexus_rbd_shaders3d/../../src_rbd_shaders/dynamics/multibody/substeps_simd.rs:538:25
+    |
+538 |     #[spirv(workgroup)] active_rows: &mut [u32; 64],
+    |                         ^^^^^^^^^^^
+    |
+help: convert the identifier to upper case
+    |
+538 -     #[spirv(workgroup)] active_rows: &mut [u32; 64],
+538 +     #[spirv(workgroup)] __SMEM_ACTIVE_ROWS: &mut [u32; 64],
+    |
+
+warning: static variable `__smem_active_counts` should have an upper case name
+   --> crates/nexus_rbd_shaders3d/../../src_rbd_shaders/dynamics/multibody/substeps_simd.rs:539:25
+    |
+539 |     #[spirv(workgroup)] active_counts: &mut [u32; 4],
+    |                         ^^^^^^^^^^^^^
+    |
+help: convert the identifier to upper case
+    |
+539 -     #[spirv(workgroup)] active_counts: &mut [u32; 4],
+539 +     #[spirv(workgroup)] __SMEM_ACTIVE_COUNTS: &mut [u32; 4],
+    |
+
+warning: static variable `__smem_local_counts` should have an upper case name
+  --> crates/nexus_rbd_shaders3d/../../src_rbd_shaders/dynamics/color_buckets.rs:71:25
+   |
+71 |     #[spirv(workgroup)] local_counts: &mut [u32; 128],
+   |                         ^^^^^^^^^^^^
+   |
+help: convert the identifier to upper case
+   |
+71 -     #[spirv(workgroup)] local_counts: &mut [u32; 128],
+71 +     #[spirv(workgroup)] __SMEM_LOCAL_COUNTS: &mut [u32; 128],
+   |
+
+warning: static variable `__smem_local_counts` should have an upper case name
+   --> crates/nexus_rbd_shaders3d/../../src_rbd_shaders/dynamics/color_buckets.rs:140:25
+    |
+140 |     #[spirv(workgroup)] local_counts: &mut [u32; 128],
+    |                         ^^^^^^^^^^^^
+    |
+help: convert the identifier to upper case
+    |
+140 -     #[spirv(workgroup)] local_counts: &mut [u32; 128],
+140 +     #[spirv(workgroup)] __SMEM_LOCAL_COUNTS: &mut [u32; 128],
+    |
+
+warning: static variable `__smem_local_starts` should have an upper case name
+   --> crates/nexus_rbd_shaders3d/../../src_rbd_shaders/dynamics/color_buckets.rs:141:25
+    |
+141 |     #[spirv(workgroup)] local_starts: &mut [u32; 128],
+    |                         ^^^^^^^^^^^^
+    |
+help: convert the identifier to upper case
+    |
+141 -     #[spirv(workgroup)] local_starts: &mut [u32; 128],
+141 +     #[spirv(workgroup)] __SMEM_LOCAL_STARTS: &mut [u32; 128],
+    |
+
+warning: static variable `__smem_max_sizes` should have an upper case name
+   --> crates/nexus_rbd_shaders3d/../../src_rbd_shaders/dynamics/color_buckets.rs:222:25
+    |
+222 |     #[spirv(workgroup)] max_sizes: &mut [u32; 64],
+    |                         ^^^^^^^^^
+    |
+help: convert the identifier to upper case
+    |
+222 -     #[spirv(workgroup)] max_sizes: &mut [u32; 64],
+222 +     #[spirv(workgroup)] __SMEM_MAX_SIZES: &mut [u32; 64],
+    |
+
+warning: static variable `__smem_max_colors` should have an upper case name
+   --> crates/nexus_rbd_shaders3d/../../src_rbd_shaders/dynamics/color_buckets.rs:223:25
+    |
+223 |     #[spirv(workgroup)] max_colors: &mut [u32; 64],
+    |                         ^^^^^^^^^^
+    |
+help: convert the identifier to upper case
+    |
+223 -     #[spirv(workgroup)] max_colors: &mut [u32; 64],
+223 +     #[spirv(workgroup)] __SMEM_MAX_COLORS: &mut [u32; 64],
+    |
+
+warning: static variable `__smem_linear_sums` should have an upper case name
+   --> crates/nexus_rbd_shaders3d/../../src_rbd_shaders/dynamics/mass_splitting.rs:221:25
+    |
+221 |     #[spirv(workgroup)] linear_sums: &mut [Vector; 64],
+    |                         ^^^^^^^^^^^
+    |
+help: convert the identifier to upper case
+    |
+221 -     #[spirv(workgroup)] linear_sums: &mut [Vector; 64],
+221 +     #[spirv(workgroup)] __SMEM_LINEAR_SUMS: &mut [Vector; 64],
+    |
+
+warning: static variable `__smem_angular_sums` should have an upper case name
+   --> crates/nexus_rbd_shaders3d/../../src_rbd_shaders/dynamics/mass_splitting.rs:222:25
+    |
+222 |     #[spirv(workgroup)] angular_sums: &mut [AngVector; 64],
+    |                         ^^^^^^^^^^^^
+    |
+help: convert the identifier to upper case
+    |
+222 -     #[spirv(workgroup)] angular_sums: &mut [AngVector; 64],
+222 +     #[spirv(workgroup)] __SMEM_ANGULAR_SUMS: &mut [AngVector; 64],
+    |
+
+warning: static variable `__smem_workspace` should have an upper case name
+  --> crates/nexus_rbd_shaders3d/../../src_rbd_shaders/utils/prefix_sum.rs:27:25
+   |
+27 |     #[spirv(workgroup)] workspace: &mut [u32; 256],
+   |                         ^^^^^^^^^
+   |
+help: convert the identifier to upper case
+   |
+27 -     #[spirv(workgroup)] workspace: &mut [u32; 256],
+27 +     #[spirv(workgroup)] __SMEM_WORKSPACE: &mut [u32; 256],
+   |
+
+warning: static variable `__smem_histogram` should have an upper case name
+  --> crates/nexus_rbd_shaders3d/../../src_rbd_shaders/utils/radix_sort/sort_count.rs:28:25
+   |
+28 |     #[spirv(workgroup)] histogram: &mut [u32; 16],
+   |                         ^^^^^^^^^
+   |
+help: convert the identifier to upper case
+   |
+28 -     #[spirv(workgroup)] histogram: &mut [u32; 16],
+28 +     #[spirv(workgroup)] __SMEM_HISTOGRAM: &mut [u32; 16],
+   |
+
+warning: static variable `__smem_sums` should have an upper case name
+  --> crates/nexus_rbd_shaders3d/../../src_rbd_shaders/utils/radix_sort/sort_reduce.rs:28:25
+   |
+28 |     #[spirv(workgroup)] sums: &mut [u32; 256],
+   |                         ^^^^
+   |
+help: convert the identifier to upper case
+   |
+28 -     #[spirv(workgroup)] sums: &mut [u32; 256],
+28 +     #[spirv(workgroup)] __SMEM_SUMS: &mut [u32; 256],
+   |
+
+warning: static variable `__smem_sums` should have an upper case name
+  --> crates/nexus_rbd_shaders3d/../../src_rbd_shaders/utils/radix_sort/sort_scan.rs:25:25
+   |
+25 |     #[spirv(workgroup)] sums: &mut [u32; 256],
+   |                         ^^^^
+   |
+help: convert the identifier to upper case
+   |
+25 -     #[spirv(workgroup)] sums: &mut [u32; 256],
+25 +     #[spirv(workgroup)] __SMEM_SUMS: &mut [u32; 256],
+   |
+
+warning: static variable `__smem_lds` should have an upper case name
+  --> crates/nexus_rbd_shaders3d/../../src_rbd_shaders/utils/radix_sort/sort_scan.rs:26:25
+   |
+26 |     #[spirv(workgroup)] lds: &mut [[u32; 256]; 4],
+   |                         ^^^
+   |
+help: convert the identifier to upper case
+   |
+26 -     #[spirv(workgroup)] lds: &mut [[u32; 256]; 4],
+26 +     #[spirv(workgroup)] __SMEM_LDS: &mut [[u32; 256]; 4],
+   |
+
+warning: static variable `__smem_sums` should have an upper case name
+  --> crates/nexus_rbd_shaders3d/../../src_rbd_shaders/utils/radix_sort/sort_scan_add.rs:28:25
+   |
+28 |     #[spirv(workgroup)] sums: &mut [u32; 256],
+   |                         ^^^^
+   |
+help: convert the identifier to upper case
+   |
+28 -     #[spirv(workgroup)] sums: &mut [u32; 256],
+28 +     #[spirv(workgroup)] __SMEM_SUMS: &mut [u32; 256],
+   |
+
+warning: static variable `__smem_lds` should have an upper case name
+  --> crates/nexus_rbd_shaders3d/../../src_rbd_shaders/utils/radix_sort/sort_scan_add.rs:29:25
+   |
+29 |     #[spirv(workgroup)] lds: &mut [[u32; 256]; 4],
+   |                         ^^^
+   |
+help: convert the identifier to upper case
+   |
+29 -     #[spirv(workgroup)] lds: &mut [[u32; 256]; 4],
+29 +     #[spirv(workgroup)] __SMEM_LDS: &mut [[u32; 256]; 4],
+   |
+
+warning: static variable `__smem_lds_scratch` should have an upper case name
+  --> crates/nexus_rbd_shaders3d/../../src_rbd_shaders/utils/radix_sort/sort_scatter.rs:37:25
+   |
+37 |     #[spirv(workgroup)] lds_scratch: &mut [u32; 256],
+   |                         ^^^^^^^^^^^
+   |
+help: convert the identifier to upper case
+   |
+37 -     #[spirv(workgroup)] lds_scratch: &mut [u32; 256],
+37 +     #[spirv(workgroup)] __SMEM_LDS_SCRATCH: &mut [u32; 256],
+   |
+
+warning: static variable `__smem_bin_offset_cache` should have an upper case name
+  --> crates/nexus_rbd_shaders3d/../../src_rbd_shaders/utils/radix_sort/sort_scatter.rs:38:25
+   |
+38 |     #[spirv(workgroup)] bin_offset_cache: &mut [u32; 256],
+   |                         ^^^^^^^^^^^^^^^^
+   |
+help: convert the identifier to upper case
+   |
+38 -     #[spirv(workgroup)] bin_offset_cache: &mut [u32; 256],
+38 +     #[spirv(workgroup)] __SMEM_BIN_OFFSET_CACHE: &mut [u32; 256],
+   |
+
+warning: static variable `__smem_local_histogram` should have an upper case name
+  --> crates/nexus_rbd_shaders3d/../../src_rbd_shaders/utils/radix_sort/sort_scatter.rs:39:25
+   |
+39 |     #[spirv(workgroup)] local_histogram: &mut [u32; 16],
+   |                         ^^^^^^^^^^^^^^^
+   |
+help: convert the identifier to upper case
+   |
+39 -     #[spirv(workgroup)] local_histogram: &mut [u32; 16],
+39 +     #[spirv(workgroup)] __SMEM_LOCAL_HISTOGRAM: &mut [u32; 16],
+   |
+
+warning: `nexus_rbd_shaders3d` (lib) generated 70 warnings (run `cargo fix --lib -p nexus_rbd_shaders3d` to apply 70 suggestions)
+    Finished `release` profile [optimized] target(s) in 0.20s

@@ -1,0 +1,26 @@
+cargo:rerun-if-changed=/var/home/horto/Projects/nexus/crates/nexus_rbd_shaders3d
+cargo:rerun-if-env-changed=CARGO_FEATURE_PUSH_CONSTANTS
+cargo:rerun-if-env-changed=CARGO_FEATURE_CUDA
+cargo:rerun-if-env-changed=CARGO_FEATURE_CUDA_OXIDE
+cargo:rerun-if-env-changed=KHAL_SKIP_SPIRV
+🦀 Compiling shaders at /var/home/horto/Projects/nexus/crates/nexus_rbd_shaders3d...
+cargo:rerun-if-env-changed=CUDA_OXIDE_SHADERS_PTX_NEXUS_RBD_SHADERS3D
+cargo:rerun-if-env-changed=CUDA_OXIDE_TARGET
+cargo:rerun-if-env-changed=CUDA_OXIDE_BACKEND
+cargo:rerun-if-env-changed=KHAL_CUDA_OXIDE_TARGET_DIR
+cargo:rerun-if-env-changed=KHAL_CUDA_ARCH
+cargo:warning=khal-builder: compiling /var/home/horto/Projects/nexus/crates/nexus_rbd_shaders3d to PTX with cargo-oxide (target sm_89)
+=========================================
+RUSTC-CODEGEN-CUDA CARGO build
+=========================================
+
+Running cargo build --features dim3,unsafe_remove_boundchecks,cuda-oxide --release...
+
+
+✓ Cargo build succeeded
+cargo:rerun-if-changed=/var/home/horto/Projects/nexus/target-cuda/khal-cuda-oxide/ptx/nexus_rbd_shaders3d.ptx
+cargo:rerun-if-env-changed=KHAL_CUDA_KEEP_PTX
+cargo:rerun-if-env-changed=CUDA_HOME
+cargo:rerun-if-env-changed=CUDA_PATH
+cargo:rerun-if-env-changed=KHAL_CUDA_ARCH
+cargo:warning=khal-builder: assembled /var/home/horto/Projects/nexus/target-cuda/release/build/nexus_rbd3d-34dda795e8f389eb/out/shaders-spirv/shaders.ptx to a sm_89 cubin with ptxas

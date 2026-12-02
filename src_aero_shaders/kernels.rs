@@ -133,7 +133,7 @@ pub fn gpu_aero_wrenches(
     #[spirv(uniform, descriptor_set = 0, binding = 0)] params: &AeroParams,
     #[spirv(storage_buffer, descriptor_set = 0, binding = 1)] poses: &[nexus_rbd_shaders3d::Pose],
     #[spirv(storage_buffer, descriptor_set = 0, binding = 2)] vels: &[nexus_rbd_shaders3d::dynamics::Velocity],
-    #[spirv(storage_buffer, descriptor_set = 0, binding = 3)] mprops: &[nexus_rbd_shaders3d::dynamics::WorldMassProperties],
+    #[spirv(storage_buffer, descriptor_set = 0, binding = 3)] local_mprops: &[nexus_rbd_shaders3d::dynamics::LocalMassProperties],
     #[spirv(storage_buffer, descriptor_set = 0, binding = 4)] ranges: &[BodyAeroRange],
     #[spirv(storage_buffer, descriptor_set = 0, binding = 5)] surfaces: &[AeroSurface],
     #[spirv(storage_buffer, descriptor_set = 0, binding = 6)] thrusters: &[Thruster],
@@ -155,7 +155,10 @@ pub fn gpu_aero_wrenches(
     if range.surf_len > 0 || range.thr_len > 0 {
         let pose = poses.read(gi);
         let v = vels.read(gi);
-        let com = mprops.read(gi).com;
+        // The centre of mass where the pose puts it now: the world mass properties' is the last
+        // step's when this runs, before the step, and 0.106 m stale gave the glider 1 N m of
+        // pitching moment it does not have (F1.md, 1.6).
+        let com = pose.translation + pose.rotation * local_mprops.read(gi).com;
         let a = air.read(batch as usize);
         let wind = Vec3::new(a.x, a.y, a.z);
         let row = (batch * params.controls) as usize;

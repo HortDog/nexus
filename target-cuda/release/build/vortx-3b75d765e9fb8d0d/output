@@ -1,0 +1,77 @@
+cargo:rerun-if-env-changed=CARGO_FEATURE_PUSH_CONSTANTS
+cargo:rerun-if-changed=/var/home/horto/.cargo/git/checkouts/vortx-54e7ba108fd82b2c/e7b9add/vortx-shaders
+cargo:rerun-if-changed=/var/home/horto/.cargo/git/checkouts/vortx-54e7ba108fd82b2c/e7b9add/vortx-shaders/src
+cargo:rerun-if-changed=/var/home/horto/.cargo/git/checkouts/vortx-54e7ba108fd82b2c/e7b9add/vortx-shaders/src/lib.rs
+cargo:rerun-if-changed=/var/home/horto/.cargo/git/checkouts/vortx-54e7ba108fd82b2c/e7b9add/vortx-shaders/src/linalg
+cargo:rerun-if-changed=/var/home/horto/.cargo/git/checkouts/vortx-54e7ba108fd82b2c/e7b9add/vortx-shaders/src/linalg/contiguous.rs
+cargo:rerun-if-changed=/var/home/horto/.cargo/git/checkouts/vortx-54e7ba108fd82b2c/e7b9add/vortx-shaders/src/linalg/gemm.rs
+cargo:rerun-if-changed=/var/home/horto/.cargo/git/checkouts/vortx-54e7ba108fd82b2c/e7b9add/vortx-shaders/src/linalg/inv.rs
+cargo:rerun-if-changed=/var/home/horto/.cargo/git/checkouts/vortx-54e7ba108fd82b2c/e7b9add/vortx-shaders/src/linalg/mod.rs
+cargo:rerun-if-changed=/var/home/horto/.cargo/git/checkouts/vortx-54e7ba108fd82b2c/e7b9add/vortx-shaders/src/linalg/op_assign.rs
+cargo:rerun-if-changed=/var/home/horto/.cargo/git/checkouts/vortx-54e7ba108fd82b2c/e7b9add/vortx-shaders/src/linalg/reduce.rs
+cargo:rerun-if-changed=/var/home/horto/.cargo/git/checkouts/vortx-54e7ba108fd82b2c/e7b9add/vortx-shaders/src/linalg/repeat.rs
+cargo:rerun-if-changed=/var/home/horto/.cargo/git/checkouts/vortx-54e7ba108fd82b2c/e7b9add/vortx-shaders/src/linalg/shape.rs
+cargo:rerun-if-changed=/var/home/horto/.cargo/git/checkouts/vortx-54e7ba108fd82b2c/e7b9add/vortx-shaders/src/ml
+cargo:rerun-if-changed=/var/home/horto/.cargo/git/checkouts/vortx-54e7ba108fd82b2c/e7b9add/vortx-shaders/src/ml/activation.rs
+cargo:rerun-if-changed=/var/home/horto/.cargo/git/checkouts/vortx-54e7ba108fd82b2c/e7b9add/vortx-shaders/src/ml/batched_multiquery_attention.rs
+cargo:rerun-if-changed=/var/home/horto/.cargo/git/checkouts/vortx-54e7ba108fd82b2c/e7b9add/vortx-shaders/src/ml/concat.rs
+cargo:rerun-if-changed=/var/home/horto/.cargo/git/checkouts/vortx-54e7ba108fd82b2c/e7b9add/vortx-shaders/src/ml/conv2d.rs
+cargo:rerun-if-changed=/var/home/horto/.cargo/git/checkouts/vortx-54e7ba108fd82b2c/e7b9add/vortx-shaders/src/ml/conv_transpose_2d.rs
+cargo:rerun-if-changed=/var/home/horto/.cargo/git/checkouts/vortx-54e7ba108fd82b2c/e7b9add/vortx-shaders/src/ml/fused_attention.rs
+cargo:rerun-if-changed=/var/home/horto/.cargo/git/checkouts/vortx-54e7ba108fd82b2c/e7b9add/vortx-shaders/src/ml/gather.rs
+cargo:rerun-if-changed=/var/home/horto/.cargo/git/checkouts/vortx-54e7ba108fd82b2c/e7b9add/vortx-shaders/src/ml/gemv_quant_q4_0x2.rs
+cargo:rerun-if-changed=/var/home/horto/.cargo/git/checkouts/vortx-54e7ba108fd82b2c/e7b9add/vortx-shaders/src/ml/gemv_quant_q4_1x2.rs
+cargo:rerun-if-changed=/var/home/horto/.cargo/git/checkouts/vortx-54e7ba108fd82b2c/e7b9add/vortx-shaders/src/ml/gemv_quant_q4_k.rs
+cargo:rerun-if-changed=/var/home/horto/.cargo/git/checkouts/vortx-54e7ba108fd82b2c/e7b9add/vortx-shaders/src/ml/gemv_quant_q5_0x2.rs
+cargo:rerun-if-changed=/var/home/horto/.cargo/git/checkouts/vortx-54e7ba108fd82b2c/e7b9add/vortx-shaders/src/ml/gemv_quant_q5_1x2.rs
+cargo:rerun-if-changed=/var/home/horto/.cargo/git/checkouts/vortx-54e7ba108fd82b2c/e7b9add/vortx-shaders/src/ml/gemv_quant_q5_k.rs
+cargo:rerun-if-changed=/var/home/horto/.cargo/git/checkouts/vortx-54e7ba108fd82b2c/e7b9add/vortx-shaders/src/ml/gemv_quant_q6_kx2.rs
+cargo:rerun-if-changed=/var/home/horto/.cargo/git/checkouts/vortx-54e7ba108fd82b2c/e7b9add/vortx-shaders/src/ml/gemv_quant_q8_0x2.rs
+cargo:rerun-if-changed=/var/home/horto/.cargo/git/checkouts/vortx-54e7ba108fd82b2c/e7b9add/vortx-shaders/src/ml/gemv_quant_q8_k.rs
+cargo:rerun-if-changed=/var/home/horto/.cargo/git/checkouts/vortx-54e7ba108fd82b2c/e7b9add/vortx-shaders/src/ml/get_rel_pos.rs
+cargo:rerun-if-changed=/var/home/horto/.cargo/git/checkouts/vortx-54e7ba108fd82b2c/e7b9add/vortx-shaders/src/ml/im2col.rs
+cargo:rerun-if-changed=/var/home/horto/.cargo/git/checkouts/vortx-54e7ba108fd82b2c/e7b9add/vortx-shaders/src/ml/layernorm.rs
+cargo:rerun-if-changed=/var/home/horto/.cargo/git/checkouts/vortx-54e7ba108fd82b2c/e7b9add/vortx-shaders/src/ml/mod.rs
+cargo:rerun-if-changed=/var/home/horto/.cargo/git/checkouts/vortx-54e7ba108fd82b2c/e7b9add/vortx-shaders/src/ml/optim.rs
+cargo:rerun-if-changed=/var/home/horto/.cargo/git/checkouts/vortx-54e7ba108fd82b2c/e7b9add/vortx-shaders/src/ml/pool2d.rs
+cargo:rerun-if-changed=/var/home/horto/.cargo/git/checkouts/vortx-54e7ba108fd82b2c/e7b9add/vortx-shaders/src/ml/ppo.rs
+cargo:rerun-if-changed=/var/home/horto/.cargo/git/checkouts/vortx-54e7ba108fd82b2c/e7b9add/vortx-shaders/src/ml/reduce_axis.rs
+cargo:rerun-if-changed=/var/home/horto/.cargo/git/checkouts/vortx-54e7ba108fd82b2c/e7b9add/vortx-shaders/src/ml/rms_norm.rs
+cargo:rerun-if-changed=/var/home/horto/.cargo/git/checkouts/vortx-54e7ba108fd82b2c/e7b9add/vortx-shaders/src/ml/rope.rs
+cargo:rerun-if-changed=/var/home/horto/.cargo/git/checkouts/vortx-54e7ba108fd82b2c/e7b9add/vortx-shaders/src/ml/select.rs
+cargo:rerun-if-changed=/var/home/horto/.cargo/git/checkouts/vortx-54e7ba108fd82b2c/e7b9add/vortx-shaders/src/ml/silu.rs
+cargo:rerun-if-changed=/var/home/horto/.cargo/git/checkouts/vortx-54e7ba108fd82b2c/e7b9add/vortx-shaders/src/ml/softmax.rs
+cargo:rerun-if-changed=/var/home/horto/.cargo/git/checkouts/vortx-54e7ba108fd82b2c/e7b9add/vortx-shaders/src/ml/unary.rs
+cargo:rerun-if-changed=/var/home/horto/.cargo/git/checkouts/vortx-54e7ba108fd82b2c/e7b9add/vortx-shaders/src/ml/win_part.rs
+cargo:rerun-if-changed=/var/home/horto/.cargo/git/checkouts/vortx-54e7ba108fd82b2c/e7b9add/vortx-shaders/src/utils
+cargo:rerun-if-changed=/var/home/horto/.cargo/git/checkouts/vortx-54e7ba108fd82b2c/e7b9add/vortx-shaders/src/utils/half.rs
+cargo:rerun-if-changed=/var/home/horto/.cargo/git/checkouts/vortx-54e7ba108fd82b2c/e7b9add/vortx-shaders/src/utils/iterators.rs
+cargo:rerun-if-changed=/var/home/horto/.cargo/git/checkouts/vortx-54e7ba108fd82b2c/e7b9add/vortx-shaders/src/utils/limits.rs
+cargo:rerun-if-changed=/var/home/horto/.cargo/git/checkouts/vortx-54e7ba108fd82b2c/e7b9add/vortx-shaders/src/utils/mat.rs
+cargo:rerun-if-changed=/var/home/horto/.cargo/git/checkouts/vortx-54e7ba108fd82b2c/e7b9add/vortx-shaders/src/utils/mod.rs
+cargo:rerun-if-changed=/var/home/horto/.cargo/git/checkouts/vortx-54e7ba108fd82b2c/e7b9add/vortx-shaders/src/utils/trig.rs
+cargo:rerun-if-env-changed=CARGO_FEATURE_PUSH_CONSTANTS
+cargo:rerun-if-env-changed=CARGO_FEATURE_CUDA
+cargo:rerun-if-env-changed=CARGO_FEATURE_CUDA_OXIDE
+cargo:rerun-if-env-changed=KHAL_SKIP_SPIRV
+🦀 Compiling shaders at /var/home/horto/.cargo/git/checkouts/vortx-54e7ba108fd82b2c/e7b9add/vortx-shaders...
+cargo:rerun-if-env-changed=CUDA_OXIDE_SHADERS_PTX_VORTX_SHADERS
+cargo:rerun-if-env-changed=CUDA_OXIDE_TARGET
+cargo:rerun-if-env-changed=CUDA_OXIDE_BACKEND
+cargo:rerun-if-env-changed=KHAL_CUDA_OXIDE_TARGET_DIR
+cargo:rerun-if-env-changed=KHAL_CUDA_ARCH
+cargo:warning=khal-builder: compiling /var/home/horto/.cargo/git/checkouts/vortx-54e7ba108fd82b2c/e7b9add/vortx-shaders to PTX with cargo-oxide (target sm_89)
+=========================================
+RUSTC-CODEGEN-CUDA CARGO build
+=========================================
+
+Running cargo build --features unsafe_remove_boundchecks,cuda-oxide --release...
+
+
+✓ Cargo build succeeded
+cargo:rerun-if-changed=/var/home/horto/Projects/nexus/target-cuda/khal-cuda-oxide/ptx/vortx_shaders.ptx
+cargo:rerun-if-env-changed=KHAL_CUDA_KEEP_PTX
+cargo:rerun-if-env-changed=CUDA_HOME
+cargo:rerun-if-env-changed=CUDA_PATH
+cargo:rerun-if-env-changed=KHAL_CUDA_ARCH
+cargo:warning=khal-builder: assembled /var/home/horto/Projects/nexus/target-cuda/release/build/vortx-3b75d765e9fb8d0d/out/shaders-spirv/shaders.ptx to a sm_89 cubin with ptxas

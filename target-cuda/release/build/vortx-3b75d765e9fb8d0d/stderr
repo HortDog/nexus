@@ -1,0 +1,276 @@
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Finished `release` profile [optimized] target(s) in 0.28s
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+warning: static variable `__smem_smem_a` should have an upper case name
+  --> vortx-shaders/src/linalg/gemm.rs:47:25
+   |
+47 |     #[spirv(workgroup)] smem_a: &mut [f32; SMEM_A_SIZE],
+   |                         ^^^^^^
+   |
+   = note: `#[warn(non_upper_case_globals)]` (part of `#[warn(nonstandard_style)]`) on by default
+help: convert the identifier to upper case
+   |
+47 -     #[spirv(workgroup)] smem_a: &mut [f32; SMEM_A_SIZE],
+47 +     #[spirv(workgroup)] __SMEM_SMEM_A: &mut [f32; SMEM_A_SIZE],
+   |
+
+warning: static variable `__smem_smem_b` should have an upper case name
+  --> vortx-shaders/src/linalg/gemm.rs:48:25
+   |
+48 |     #[spirv(workgroup)] smem_b: &mut [f32; SMEM_B_SIZE],
+   |                         ^^^^^^
+   |
+help: convert the identifier to upper case
+   |
+48 -     #[spirv(workgroup)] smem_b: &mut [f32; SMEM_B_SIZE],
+48 +     #[spirv(workgroup)] __SMEM_SMEM_B: &mut [f32; SMEM_B_SIZE],
+   |
+
+warning: static variable `__smem_workspace` should have an upper case name
+   --> vortx-shaders/src/linalg/reduce.rs:28:33
+    |
+ 28 |               #[spirv(workgroup)] workspace: &mut [$T; WORKGROUP_SIZE],
+    |                                   ^^^^^^^^^
+...
+297 | / decl_reductions!(
+298 | |     f32, 0.0, 1.0, MIN_F32, MAX_F32;
+299 | |     reduce_add_f32, reduce_mul_f32, reduce_min_f32, reduce_max_f32
+300 | | );
+    | |_- in this macro invocation
+    |
+    = note: this warning originates in the macro `decl_reductions` (in Nightly builds, run with -Z macro-backtrace for more info)
+help: convert the identifier to upper case
+    |
+ 28 -             #[spirv(workgroup)] workspace: &mut [$T; WORKGROUP_SIZE],
+ 28 +             #[spirv(workgroup)] __SMEM_WORKSPACE: &mut [$T; WORKGROUP_SIZE],
+    |
+
+warning: static variable `__smem_workspace` should have an upper case name
+   --> vortx-shaders/src/linalg/reduce.rs:86:33
+    |
+ 86 |               #[spirv(workgroup)] workspace: &mut [$T; WORKGROUP_SIZE],
+    |                                   ^^^^^^^^^
+...
+297 | / decl_reductions!(
+298 | |     f32, 0.0, 1.0, MIN_F32, MAX_F32;
+299 | |     reduce_add_f32, reduce_mul_f32, reduce_min_f32, reduce_max_f32
+300 | | );
+    | |_- in this macro invocation
+    |
+    = note: this warning originates in the macro `decl_reductions` (in Nightly builds, run with -Z macro-backtrace for more info)
+help: convert the identifier to upper case
+    |
+ 86 -             #[spirv(workgroup)] workspace: &mut [$T; WORKGROUP_SIZE],
+ 86 +             #[spirv(workgroup)] __SMEM_WORKSPACE: &mut [$T; WORKGROUP_SIZE],
+    |
+
+warning: static variable `__smem_workspace` should have an upper case name
+   --> vortx-shaders/src/linalg/reduce.rs:145:33
+    |
+145 |               #[spirv(workgroup)] workspace: &mut [$T; WORKGROUP_SIZE],
+    |                                   ^^^^^^^^^
+...
+297 | / decl_reductions!(
+298 | |     f32, 0.0, 1.0, MIN_F32, MAX_F32;
+299 | |     reduce_add_f32, reduce_mul_f32, reduce_min_f32, reduce_max_f32
+300 | | );
+    | |_- in this macro invocation
+    |
+    = note: this warning originates in the macro `decl_reductions` (in Nightly builds, run with -Z macro-backtrace for more info)
+help: convert the identifier to upper case
+    |
+145 -             #[spirv(workgroup)] workspace: &mut [$T; WORKGROUP_SIZE],
+145 +             #[spirv(workgroup)] __SMEM_WORKSPACE: &mut [$T; WORKGROUP_SIZE],
+    |
+
+warning: static variable `__smem_workspace` should have an upper case name
+   --> vortx-shaders/src/linalg/reduce.rs:220:33
+    |
+220 |               #[spirv(workgroup)] workspace: &mut [$T; WORKGROUP_SIZE],
+    |                                   ^^^^^^^^^
+...
+297 | / decl_reductions!(
+298 | |     f32, 0.0, 1.0, MIN_F32, MAX_F32;
+299 | |     reduce_add_f32, reduce_mul_f32, reduce_min_f32, reduce_max_f32
+300 | | );
+    | |_- in this macro invocation
+    |
+    = note: this warning originates in the macro `decl_reductions` (in Nightly builds, run with -Z macro-backtrace for more info)
+help: convert the identifier to upper case
+    |
+220 -             #[spirv(workgroup)] workspace: &mut [$T; WORKGROUP_SIZE],
+220 +             #[spirv(workgroup)] __SMEM_WORKSPACE: &mut [$T; WORKGROUP_SIZE],
+    |
+
+warning: static variable `__smem_workspace` should have an upper case name
+   --> vortx-shaders/src/linalg/reduce.rs:28:33
+    |
+ 28 |               #[spirv(workgroup)] workspace: &mut [$T; WORKGROUP_SIZE],
+    |                                   ^^^^^^^^^
+...
+301 | / decl_reductions!(
+302 | |     u32, 0, 1, u32::MIN, u32::MAX;
+303 | |     reduce_add_u32, reduce_mul_u32, reduce_min_u32, reduce_max_u32
+304 | | );
+    | |_- in this macro invocation
+    |
+    = note: this warning originates in the macro `decl_reductions` (in Nightly builds, run with -Z macro-backtrace for more info)
+help: convert the identifier to upper case
+    |
+ 28 -             #[spirv(workgroup)] workspace: &mut [$T; WORKGROUP_SIZE],
+ 28 +             #[spirv(workgroup)] __SMEM_WORKSPACE: &mut [$T; WORKGROUP_SIZE],
+    |
+
+warning: static variable `__smem_workspace` should have an upper case name
+   --> vortx-shaders/src/linalg/reduce.rs:86:33
+    |
+ 86 |               #[spirv(workgroup)] workspace: &mut [$T; WORKGROUP_SIZE],
+    |                                   ^^^^^^^^^
+...
+301 | / decl_reductions!(
+302 | |     u32, 0, 1, u32::MIN, u32::MAX;
+303 | |     reduce_add_u32, reduce_mul_u32, reduce_min_u32, reduce_max_u32
+304 | | );
+    | |_- in this macro invocation
+    |
+    = note: this warning originates in the macro `decl_reductions` (in Nightly builds, run with -Z macro-backtrace for more info)
+help: convert the identifier to upper case
+    |
+ 86 -             #[spirv(workgroup)] workspace: &mut [$T; WORKGROUP_SIZE],
+ 86 +             #[spirv(workgroup)] __SMEM_WORKSPACE: &mut [$T; WORKGROUP_SIZE],
+    |
+
+warning: static variable `__smem_workspace` should have an upper case name
+   --> vortx-shaders/src/linalg/reduce.rs:145:33
+    |
+145 |               #[spirv(workgroup)] workspace: &mut [$T; WORKGROUP_SIZE],
+    |                                   ^^^^^^^^^
+...
+301 | / decl_reductions!(
+302 | |     u32, 0, 1, u32::MIN, u32::MAX;
+303 | |     reduce_add_u32, reduce_mul_u32, reduce_min_u32, reduce_max_u32
+304 | | );
+    | |_- in this macro invocation
+    |
+    = note: this warning originates in the macro `decl_reductions` (in Nightly builds, run with -Z macro-backtrace for more info)
+help: convert the identifier to upper case
+    |
+145 -             #[spirv(workgroup)] workspace: &mut [$T; WORKGROUP_SIZE],
+145 +             #[spirv(workgroup)] __SMEM_WORKSPACE: &mut [$T; WORKGROUP_SIZE],
+    |
+
+warning: static variable `__smem_workspace` should have an upper case name
+   --> vortx-shaders/src/linalg/reduce.rs:220:33
+    |
+220 |               #[spirv(workgroup)] workspace: &mut [$T; WORKGROUP_SIZE],
+    |                                   ^^^^^^^^^
+...
+301 | / decl_reductions!(
+302 | |     u32, 0, 1, u32::MIN, u32::MAX;
+303 | |     reduce_add_u32, reduce_mul_u32, reduce_min_u32, reduce_max_u32
+304 | | );
+    | |_- in this macro invocation
+    |
+    = note: this warning originates in the macro `decl_reductions` (in Nightly builds, run with -Z macro-backtrace for more info)
+help: convert the identifier to upper case
+    |
+220 -             #[spirv(workgroup)] workspace: &mut [$T; WORKGROUP_SIZE],
+220 +             #[spirv(workgroup)] __SMEM_WORKSPACE: &mut [$T; WORKGROUP_SIZE],
+    |
+
+warning: static variable `__smem_workspace` should have an upper case name
+   --> vortx-shaders/src/linalg/reduce.rs:28:33
+    |
+ 28 |               #[spirv(workgroup)] workspace: &mut [$T; WORKGROUP_SIZE],
+    |                                   ^^^^^^^^^
+...
+305 | / decl_reductions!(
+306 | |     i32, 0, 1, i32::MIN, i32::MAX;
+307 | |     reduce_add_i32, reduce_mul_i32, reduce_min_i32, reduce_max_i32
+308 | | );
+    | |_- in this macro invocation
+    |
+    = note: this warning originates in the macro `decl_reductions` (in Nightly builds, run with -Z macro-backtrace for more info)
+help: convert the identifier to upper case
+    |
+ 28 -             #[spirv(workgroup)] workspace: &mut [$T; WORKGROUP_SIZE],
+ 28 +             #[spirv(workgroup)] __SMEM_WORKSPACE: &mut [$T; WORKGROUP_SIZE],
+    |
+
+warning: static variable `__smem_workspace` should have an upper case name
+   --> vortx-shaders/src/linalg/reduce.rs:86:33
+    |
+ 86 |               #[spirv(workgroup)] workspace: &mut [$T; WORKGROUP_SIZE],
+    |                                   ^^^^^^^^^
+...
+305 | / decl_reductions!(
+306 | |     i32, 0, 1, i32::MIN, i32::MAX;
+307 | |     reduce_add_i32, reduce_mul_i32, reduce_min_i32, reduce_max_i32
+308 | | );
+    | |_- in this macro invocation
+    |
+    = note: this warning originates in the macro `decl_reductions` (in Nightly builds, run with -Z macro-backtrace for more info)
+help: convert the identifier to upper case
+    |
+ 86 -             #[spirv(workgroup)] workspace: &mut [$T; WORKGROUP_SIZE],
+ 86 +             #[spirv(workgroup)] __SMEM_WORKSPACE: &mut [$T; WORKGROUP_SIZE],
+    |
+
+warning: static variable `__smem_workspace` should have an upper case name
+   --> vortx-shaders/src/linalg/reduce.rs:145:33
+    |
+145 |               #[spirv(workgroup)] workspace: &mut [$T; WORKGROUP_SIZE],
+    |                                   ^^^^^^^^^
+...
+305 | / decl_reductions!(
+306 | |     i32, 0, 1, i32::MIN, i32::MAX;
+307 | |     reduce_add_i32, reduce_mul_i32, reduce_min_i32, reduce_max_i32
+308 | | );
+    | |_- in this macro invocation
+    |
+    = note: this warning originates in the macro `decl_reductions` (in Nightly builds, run with -Z macro-backtrace for more info)
+help: convert the identifier to upper case
+    |
+145 -             #[spirv(workgroup)] workspace: &mut [$T; WORKGROUP_SIZE],
+145 +             #[spirv(workgroup)] __SMEM_WORKSPACE: &mut [$T; WORKGROUP_SIZE],
+    |
+
+warning: static variable `__smem_workspace` should have an upper case name
+   --> vortx-shaders/src/linalg/reduce.rs:220:33
+    |
+220 |               #[spirv(workgroup)] workspace: &mut [$T; WORKGROUP_SIZE],
+    |                                   ^^^^^^^^^
+...
+305 | / decl_reductions!(
+306 | |     i32, 0, 1, i32::MIN, i32::MAX;
+307 | |     reduce_add_i32, reduce_mul_i32, reduce_min_i32, reduce_max_i32
+308 | | );
+    | |_- in this macro invocation
+    |
+    = note: this warning originates in the macro `decl_reductions` (in Nightly builds, run with -Z macro-backtrace for more info)
+help: convert the identifier to upper case
+    |
+220 -             #[spirv(workgroup)] workspace: &mut [$T; WORKGROUP_SIZE],
+220 +             #[spirv(workgroup)] __SMEM_WORKSPACE: &mut [$T; WORKGROUP_SIZE],
+    |
+
+warning: static variable `__smem_workspace` should have an upper case name
+   --> vortx-shaders/src/linalg/reduce.rs:316:25
+    |
+316 |     #[spirv(workgroup)] workspace: &mut [f32; WORKGROUP_SIZE],
+    |                         ^^^^^^^^^
+    |
+help: convert the identifier to upper case
+    |
+316 -     #[spirv(workgroup)] workspace: &mut [f32; WORKGROUP_SIZE],
+316 +     #[spirv(workgroup)] __SMEM_WORKSPACE: &mut [f32; WORKGROUP_SIZE],
+    |
+
+warning: `vortx-shaders` (lib) generated 15 warnings (run `cargo fix --lib -p vortx-shaders` to apply 15 suggestions)
+    Finished `release` profile [optimized] target(s) in 0.20s
