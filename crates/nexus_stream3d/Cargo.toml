@@ -1,0 +1,23 @@
+[package]
+name = "nexus_stream3d"
+authors = { workspace = true }
+description = "A non-blocking stream of a nexus simulation's states to a viewer: snapshots copied off the GPU asynchronously, the newest kept, the simulation never waiting (NEXUS_FORK.md, Phase 7)."
+repository = { workspace = true }
+version = { workspace = true }
+edition = { workspace = true }
+license = { workspace = true }
+readme = { workspace = true }
+exclude = { workspace = true }
+
+[lib]
+path = "../../src_stream/lib.rs"
+
+[features]
+default = []
+webgpu = ["khal/webgpu", "nexus3d/webgpu"]
+cpu = ["khal/cpu", "nexus3d/cpu"]
+cuda = ["khal/cuda", "nexus3d/cuda"]
+
+[dependencies]
+nexus3d = { version = "0.7.0", path = "../nexus3d", default-features = false, features = ["dim3", "f32", "rbd", "mpm"] }
+khal = { workspace = true }

@@ -21,6 +21,7 @@ members = [
     "crates/nexus_aero_shaders3d",
     "crates/nexus_aero3d",
     "crates/nexus_aero_rapier3d",
+    "crates/nexus_stream3d",
 ]
 resolver = "2"
 
