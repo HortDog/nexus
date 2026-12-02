@@ -175,16 +175,17 @@ async fn check_velocities(backend: &GpuBackend) {
         }
         prev = Some((origin, com));
     }
-    println!("   | step | d(com)/dt | d(origin)/dt | workspace rb_vels.linear | free-body vels.linear | ws pose - body pose (m) | ws angvel z | free angvel z |");
-    println!("   |---|---|---|---|---|---|---|---|");
+    println!("   | step | d(com)/dt | d(origin)/dt | workspace rb_vels.linear | free-body vels.linear | ws pose - body pose (m) | ws angvel z | free angvel z | |v| / |w| (m) |");
+    println!("   |---|---|---|---|---|---|---|---|---|");
     let f = |v: Vec3| format!("({:.4}, {:.4})", v.x, v.y);
     for (k, dcom, dorg, wsv, fv, dpose, wa, fa) in &rows {
         println!(
-            "   | {k} | {} | {} | {} | {} | {dpose:.2e} | {wa:.4} | {fa:.4} |",
+            "   | {k} | {} | {} | {} | {} | {dpose:.2e} | {wa:.4} | {fa:.4} | {:.4} |",
             f(*dcom),
             f(*dorg),
             f(*wsv),
-            f(*fv)
+            f(*fv),
+            wsv.length() / wa.abs()
         );
     }
     // Which finite difference does each velocity track, at the same step and one step later?
@@ -204,6 +205,58 @@ async fn check_velocities(backend: &GpuBackend) {
             err[j][0], err[j][1], err[j][2], err[j][3]
         );
     }
+}
+
+/// Is a link's pose that of its joint coordinate now, or of the one before the last substep?
+/// A pendulum with its joint damping zeroed: the link's angle from its pose against the joint's
+/// coordinate read at the same time and the step before. And a free ball's `vels` beside it, the
+/// control for check 3: it should be -g t.
+async fn check_pose_age(backend: &GpuBackend) {
+    println!("\n3b. a link's pose against its own joint coordinate (joint damping zeroed), and a free ball's vels slot");
+    let mut state = NexusState::default();
+    let (_, link) = pendulum(&mut state, 0, 0.0);
+    let ball = state.insert_rigid_body_in(
+        0,
+        RigidBodyBuilder::dynamic().translation(Vec3::new(5.0, 10.0, 0.0)).build(),
+        ColliderBuilder::ball(0.1).build(),
+        RbdCoupling::None,
+    );
+    {
+        let world = state.rbd_world_mut(0);
+        let l = world.multibody_joints.rigid_body_link(link).copied().expect("a link");
+        world
+            .multibody_joints
+            .get_multibody_mut(l.multibody)
+            .expect("the multibody")
+            .damping_mut()
+            .fill(0.0);
+    }
+    finalize(backend, &mut state).await.expect("finalize");
+    let mut pipeline = NexusPipeline::default();
+    let slot = state.rigid_body_gpu_index(0, link).expect("index") as usize;
+    let ball_slot = state.rigid_body_gpu_index(0, ball).expect("index") as usize;
+    let mut prev_q = 0.0f32;
+    let (mut now_gap, mut prev_gap) = (0.0f32, 0.0f32);
+    println!("   | step | angle from the pose | joint coordinate now | the step before | ball vels.y | -g t |");
+    println!("   |---|---|---|---|---|---|");
+    for k in 1..=30 {
+        step(backend, &mut state, &mut pipeline).await;
+        // A revolute joint keeps its angle in `coords[3 + its free angular axis]`, in the joint's
+        // own frame, where Rapier puts the hinge on X (`gpu_mb_integrate`): `coords[3]` here.
+        let q = state.read_multibody_links(backend).await[1].coords[3];
+        let r = state.read_rigid_body_poses(backend).await[slot].rotation;
+        let angle = 2.0 * r.z.atan2(r.w);
+        let vy = state.read_rigid_body_velocities(backend).await[ball_slot].linear.y;
+        if k > 1 {
+            now_gap = now_gap.max((angle - q).abs());
+            prev_gap = prev_gap.max((angle - prev_q).abs());
+        }
+        if k <= 4 || k % 10 == 0 {
+            println!("   | {k} | {angle:.6} | {q:.6} | {prev_q:.6} | {vy:.4} | {:.4} |", -9.81 * DT * k as f32);
+        }
+        prev_q = q;
+    }
+    println!("   the largest gap (rad), the pose's angle to the coordinate read with it {now_gap:.2e}, to the one the step before {prev_gap:.2e}");
 }
 
 /// Check 4: collider-less bodies after every collider-owning body.
@@ -339,12 +392,60 @@ async fn check_templates(backend: &GpuBackend) {
     }
 }
 
+/// Check 5b: the same collider count in each environment, in a different order and with
+/// different shapes and heights: is each body stepped as its own?
+async fn check_order(backend: &GpuBackend) {
+    println!("\n5b. the same count, another order: env 0 a ball at 10 m then a box at 20 m, env 1 a box at 30 m then a ball at 40 m");
+    let mut state = NexusState::default();
+    state.add_environment();
+    let mut bodies = Vec::new();
+    for (env, first_ball, y0, y1) in [(0usize, true, 10.0f32, 20.0f32), (1, false, 30.0, 40.0)] {
+        for (i, y) in [y0, y1].into_iter().enumerate() {
+            let ball = (i == 0) == first_ball;
+            let c = if ball {
+                ColliderBuilder::ball(0.2).build()
+            } else {
+                ColliderBuilder::cuboid(0.2, 0.2, 0.2).build()
+            };
+            let h = state.insert_rigid_body_in(
+                env,
+                RigidBodyBuilder::dynamic()
+                    .translation(Vec3::new(5.0 * env as f32 + i as f32, y, 0.0))
+                    .build(),
+                c,
+                RbdCoupling::None,
+            );
+            bodies.push((env, h, y, if ball { "ball" } else { "box" }));
+        }
+    }
+    finalize(backend, &mut state).await.expect("finalize");
+    let mut pipeline = NexusPipeline::default();
+    for _ in 0..30 {
+        step(backend, &mut state, &mut pipeline).await;
+    }
+    let poses = state.read_rigid_body_poses(backend).await;
+    // Semi-implicit Euler at the environment's substeps (Nexus's default is 4).
+    let m = state.rbd_sim_params(0).expect("params").num_solver_iterations as f32;
+    let h = DT / m;
+    let fall = 9.81 * h * h * (30.0 * m) * (30.0 * m + 1.0) / 2.0;
+    let mut worst = 0.0f32;
+    for (env, h, y0, kind) in bodies {
+        let s = state.rigid_body_gpu_index(env, h).expect("index") as usize;
+        let p = poses[s].translation;
+        worst = worst.max((p.y - (y0 - fall)).abs());
+        println!("   env {env} {kind} from y {y0}: slot {s}, now ({:.3}, {:.3}), falling freely y {:.3}", p.x, p.y, y0 - fall);
+    }
+    println!("   => the largest gap to falling freely: {worst:.2e} m");
+}
+
 fn main() {
     pollster::block_on(async {
         let backend = backend().await;
         check_rb_id(&backend).await;
         check_velocities(&backend).await;
+        check_pose_age(&backend).await;
         check_colliderless(&backend).await;
         check_templates(&backend).await;
+        check_order(&backend).await;
     });
 }

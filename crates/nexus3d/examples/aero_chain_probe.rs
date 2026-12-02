@@ -37,7 +37,7 @@ fn bodies(case: Case) -> Vec<(RigidBody, Collider, Vec3, Vec3)> {
     .build();
     out.push((
         root,
-        ColliderBuilder::cuboid(root_half(), 0.1, 0.1).build(),
+        ColliderBuilder::cuboid(root_half(), 0.1, 0.1).density(density()).build(),
         Vec3::ZERO,
         Vec3::ZERO,
     ));
@@ -46,7 +46,7 @@ fn bodies(case: Case) -> Vec<(RigidBody, Collider, Vec3, Vec3)> {
             RigidBodyBuilder::dynamic()
                 .translation(Vec3::new(link as f32 * 0.6, 10.0, 0.0))
                 .build(),
-            ColliderBuilder::cuboid(0.25, 0.05, 0.1).build(),
+            ColliderBuilder::cuboid(0.25, 0.05, 0.1).density(density()).build(),
             Vec3::new(0.3, 0.0, 0.0),
             Vec3::new(-0.3, 0.0, 0.0),
         ));
@@ -68,15 +68,27 @@ fn joint_contacts() -> bool {
 
 /// `--self-contacts 0` turns off contacts among all of a multibody's links (Rapier's
 /// `Multibody::set_self_contacts_enabled`, which Nexus copies), on the multibody holding `body`.
+///
+/// `--damping 0` also zeroes the multibody's joint damping: Rapier gives every free angular DOF of
+/// a multibody 0.1 by default (`MultibodyJoint::default_damping`, the free root's three included),
+/// and Nexus copies it; with bodies of a few grams it is most of what happens.
 fn self_contacts(world: &mut PhysicsWorld, body: RigidBodyHandle) {
+    let link = world.multibody_joints.rigid_body_link(body).copied().expect("a link");
+    let mb = world
+        .multibody_joints
+        .get_multibody_mut(link.multibody)
+        .expect("the multibody");
     if arg("--self-contacts", 1) == 0 {
-        let link = world.multibody_joints.rigid_body_link(body).copied().expect("a link");
-        world
-            .multibody_joints
-            .get_multibody_mut(link.multibody)
-            .expect("the multibody")
-            .set_self_contacts_enabled(false);
+        mb.set_self_contacts_enabled(false);
     }
+    if arg("--damping", 1) == 0 {
+        mb.damping_mut().fill(0.0);
+    }
+}
+
+/// `--density` (kg/m^3; default 1, Rapier's): 1000 makes the root 20 kg and a link 10 kg.
+fn density() -> f32 {
+    arg("--density", 1) as f32
 }
 
 /// The motors' factor (Rapier's `motor_velocity` damping): `--motor-factor 100` (default 100).
@@ -196,6 +208,7 @@ fn rapier_all(case: Case, substeps: u32, steps: u32) -> Vec<Vec3> {
         }
         handles.push(h);
     }
+    self_contacts(&mut world, *handles.last().unwrap());
     for _ in 0..steps {
         world.step();
     }
@@ -215,6 +228,7 @@ async fn nexus_all(backend: &GpuBackend, case: Case, substeps: u32, steps: u32) 
         }
         handles.push(h);
     }
+    self_contacts(state.rbd_world_mut(0), *handles.last().unwrap());
     let mut params = state.rbd_sim_params(0).expect("params");
     params.num_solver_iterations = substeps;
     state.set_rbd_sim_params(0, params);
@@ -246,9 +260,11 @@ fn main() {
     pollster::block_on(async {
         let backend = GpuBackend::Cpu;
         println!(
-            "{steps} steps at {substeps} substeps, the root {} m long, contacts across a joint {};",
+            "{steps} steps at {substeps} substeps, the root {} m long, contacts across a joint {}, density {}, joint damping {};",
             2.0 * root_half(),
-            joint_contacts()
+            joint_contacts(),
+            density(),
+            if arg("--damping", 1) == 0 { "0" } else { "Rapier's default" }
         );
         println!("the last link's place, Nexus against Rapier");
         println!("| root | gravity | motors | links | first step 1 cm apart | there: Nexus | Rapier | at the end: Nexus | Rapier |");
