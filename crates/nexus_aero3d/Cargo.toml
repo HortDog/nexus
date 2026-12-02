@@ -14,15 +14,19 @@ path = "../../src_aero/lib.rs"
 
 [features]
 default = ["webgpu"]
-webgpu = ["khal/webgpu"]
-cpu = ["nexus_aero_shaders3d/cpu", "khal/cpu"]
-cuda = ["khal/cuda", "khal-builder/cuda", "nexus_aero_shaders3d/cuda"]
+webgpu = ["khal/webgpu", "nexus3d/webgpu"]
+cpu = ["nexus_aero_shaders3d/cpu", "khal/cpu", "nexus3d/cpu"]
+cuda = ["khal/cuda", "khal-builder/cuda", "nexus_aero_shaders3d/cuda", "nexus3d/cuda"]
 # Kernels compiled by cuda-oxide (implies `cuda`); not forwarded to the shader crate (khal-builder
 # turns it on in its own build), as nexus_rbd3d does.
-cuda-oxide = ["cuda", "khal-builder/cuda-oxide"]
+cuda-oxide = ["cuda", "khal-builder/cuda-oxide", "nexus3d/cuda-oxide"]
 
 [dependencies]
 nexus_aero_shaders3d = { workspace = true, features = ["entry-points"] }
+# The model as the twin takes it (surfaces and thrusters keyed by body handle): one description
+# for both.
+nexus_aero_rapier3d = { version = "0.7.0", path = "../nexus_aero_rapier3d" }
+nexus3d = { version = "0.7.0", path = "../nexus3d", default-features = false, features = ["dim3", "f32", "rbd", "mpm"] }
 glamx = { workspace = true }
 include_dir = { workspace = true }
 khal = { workspace = true }

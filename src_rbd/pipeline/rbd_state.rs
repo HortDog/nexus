@@ -718,6 +718,14 @@ impl RbdState {
         &mut self.body_forces
     }
 
+    /// What a force hook reads and writes in one go: the bodies' poses, velocities and mass
+    /// properties, and their forces to write (Layer A).
+    pub fn force_hook_buffers(
+        &mut self,
+    ) -> (&Tensor<Pose>, &Tensor<GpuVelocity>, &Tensor<GpuWorldMassProperties>, &mut Tensor<GpuVelocity>) {
+        (&self.body_poses, &self.vels, &self.mprops, &mut self.body_forces)
+    }
+
     /// Each body's world-space mass properties (centre of mass, inverse mass and inertia),
     /// interleaved like [`Self::vels`].
     pub fn mprops(&self) -> &Tensor<GpuWorldMassProperties> {

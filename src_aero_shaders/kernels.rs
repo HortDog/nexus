@@ -87,3 +87,99 @@ pub fn gpu_aero_probe(
         },
     );
 }
+
+/// A body's surfaces and thrusters: ranges into the surface and thruster arrays, by its local slot
+/// (the same in every environment: one template).
+#[repr(C)]
+#[derive(Copy, Clone, Debug, Default, PartialEq)]
+#[cfg_attr(not(target_arch_is_gpu), derive(bytemuck::Pod, bytemuck::Zeroable))]
+pub struct BodyAeroRange {
+    pub surf_start: u32,
+    pub surf_len: u32,
+    pub thr_start: u32,
+    pub thr_len: u32,
+}
+
+/// The step's numbers for the wrench kernel.
+#[repr(C)]
+#[derive(Copy, Clone, Debug, Default, PartialEq)]
+#[cfg_attr(not(target_arch_is_gpu), derive(bytemuck::Pod, bytemuck::Zeroable))]
+pub struct AeroParams {
+    /// Bodies a batch (the local slots), and batches.
+    pub bodies: u32,
+    pub batches: u32,
+    /// Controls an environment (each environment's row of `controls`).
+    pub controls: u32,
+    /// Thrusters a batch.
+    pub thrusters: u32,
+    /// The step's time (s), for the thrusters' lag.
+    pub dt: f32,
+    // Three words, not an array: an array in a uniform must start on 16 bytes.
+    pub _pad0: u32,
+    pub _pad1: u32,
+    pub _pad2: u32,
+}
+
+/// Each body's aero force and torque for this step, from last step's state (NEXUS_FORK.md, Phase 2):
+/// one thread per body of every batch (`global = local * batches + batch`, as the rigid-body buffers
+/// are interleaved). A free body only: its pose, its centre of mass's velocity and its centre of mass
+/// from the rigid-body buffers. Each of its thrusters' lag a step on (only this thread touches them),
+/// then its surfaces and thrusters summed, into `forces` (Layer A's `body_forces`).
+#[cfg(any(feature = "entry-points", not(target_arch = "spirv")))]
+#[spirv_bindgen]
+#[spirv(compute(threads(64)))]
+pub fn gpu_aero_wrenches(
+    #[spirv(global_invocation_id)] invocation_id: UVec3,
+    #[spirv(uniform, descriptor_set = 0, binding = 0)] params: &AeroParams,
+    #[spirv(storage_buffer, descriptor_set = 0, binding = 1)] poses: &[nexus_rbd_shaders3d::Pose],
+    #[spirv(storage_buffer, descriptor_set = 0, binding = 2)] vels: &[nexus_rbd_shaders3d::dynamics::Velocity],
+    #[spirv(storage_buffer, descriptor_set = 0, binding = 3)] mprops: &[nexus_rbd_shaders3d::dynamics::WorldMassProperties],
+    #[spirv(storage_buffer, descriptor_set = 0, binding = 4)] ranges: &[BodyAeroRange],
+    #[spirv(storage_buffer, descriptor_set = 0, binding = 5)] surfaces: &[AeroSurface],
+    #[spirv(storage_buffer, descriptor_set = 0, binding = 6)] thrusters: &[Thruster],
+    #[spirv(storage_buffer, descriptor_set = 0, binding = 7)] controls: &[f32],
+    #[spirv(storage_buffer, descriptor_set = 0, binding = 8)] air: &[glamx::Vec4],
+    #[spirv(storage_buffer, descriptor_set = 0, binding = 9)] lagged: &mut [f32],
+    #[spirv(storage_buffer, descriptor_set = 0, binding = 10)] forces: &mut [nexus_rbd_shaders3d::dynamics::Velocity],
+) {
+    let g = invocation_id.x;
+    let nb = params.batches;
+    if g >= params.bodies * nb {
+        return;
+    }
+    let (local, batch) = (g / nb, g % nb);
+    let gi = g as usize;
+    let range = ranges.read(local as usize);
+    let mut force = Vec3::ZERO;
+    let mut torque = Vec3::ZERO;
+    if range.surf_len > 0 || range.thr_len > 0 {
+        let pose = poses.read(gi);
+        let v = vels.read(gi);
+        let com = mprops.read(gi).com;
+        let a = air.read(batch as usize);
+        let wind = Vec3::new(a.x, a.y, a.z);
+        let row = (batch * params.controls) as usize;
+        for k in 0..range.thr_len {
+            let t_index = range.thr_start + k;
+            let t = thrusters.read(t_index as usize);
+            let slot = (t_index * nb + batch) as usize;
+            let command = if (t.control as u32) < params.controls { controls.read(row + t.control as usize) } else { 0.0 };
+            let state = lag(lagged.read(slot), command.clamp(0.0, 1.0), params.dt, t.lag);
+            lagged.write(slot, state);
+            let (f, tq) = thruster_wrench(pose.rotation, pose.translation, com, t.max_thrust * state, &t);
+            force += f;
+            torque += tq;
+        }
+        for k in 0..range.surf_len {
+            let s = surfaces.read((range.surf_start + k) as usize);
+            let control = if s.control >= 0 && (s.control as u32) < params.controls { controls.read(row + s.control as usize) } else { 0.0 };
+            let out = surface_forces(pose.rotation, pose.translation, com, v.linear, v.angular, wind, a.w, control, &s);
+            force += out.force;
+            torque += out.torque;
+        }
+    }
+    let mut out = forces.read(gi);
+    out.linear = force;
+    out.angular = torque;
+    forces.write(gi, out);
+}

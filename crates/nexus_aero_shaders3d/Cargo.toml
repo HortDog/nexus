@@ -25,13 +25,16 @@ default = ["entry-points"]
 # Compiles the kernels into the SPIR-V/PTX. The CPU twin, which calls `model` alone, leaves it off.
 entry-points = []
 # khal's too: the kernels' generated CPU path is khal's (1.1 found the shader crate's alone does not reach it).
-cpu = ["khal-std/cpu", "khal/cpu"]
+cpu = ["khal-std/cpu", "khal/cpu", "nexus_rbd_shaders3d/cpu"]
 cpu-parallel = ["cpu", "khal-std/cpu-parallel"]
 cuda = []
-cuda-oxide = ["cuda", "khal-std/cuda-oxide"]
+cuda-oxide = ["cuda", "khal-std/cuda-oxide", "nexus_rbd_shaders3d/cuda-oxide"]
 
 [dependencies]
 nexus_aero_model3d = { workspace = true }
+# A body's pose, velocity and mass properties as the rigid-body step holds them (its kernels not
+# linked in: no `entry-points`).
+nexus_rbd_shaders3d = { workspace = true, features = ["dim3"] }
 khal-std = { workspace = true }
 glamx = { workspace = true }
 
