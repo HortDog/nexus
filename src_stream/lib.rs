@@ -103,8 +103,9 @@ impl StateStream {
     /// if one is due and a slot is free. Never waits.
     pub fn after_step(&mut self, backend: &GpuBackend, state: &NexusState, step: u64) -> Result<(), GpuBackendError> {
         // The copies in flight are looked at once a snapshot's interval, not every step: each look
-        // polls the device, and on WebGPU at 1 500 steps a second that cost the simulation 15 to
-        // 17 % while a copy was in flight (F1.md, 1.6). A snapshot lands up to an interval late.
+        // polls the device, and fewer polls cost nothing. (Looking every step was first blamed for the
+        // stream's cost on WebGPU; measured, it changed nothing: Sighthound's F1.md, 1.6.) A snapshot
+        // lands up to an interval late.
         let look = step.is_multiple_of(self.every) || !self.on;
         for slot in self.slots.iter_mut().filter(|_| look) {
             if slot.pending.is_some() && slot.readback.try_take(backend, &mut self.scratch) {
