@@ -119,7 +119,10 @@ pub struct AeroParams {
     /// controls start at 0. One buffer, so the kernel binds 8 storage buffers, WebGPU's least limit.
     pub air_offset: u32,
     pub lag_offset: u32,
-    pub _pad0: u32,
+    /// Where each surface's scale starts (one a surface and batch, `s * batches + batch`; 1 unless
+    /// set): its force and torque times it, which is its area times it. A sweep of a surface's area
+    /// over the environments (Sighthound's F1.md, 1.10).
+    pub scale_offset: u32,
 }
 
 /// Each body's aero force and torque for this step, from last step's state (NEXUS_FORK.md, Phase 2):
@@ -175,11 +178,13 @@ pub fn gpu_aero_wrenches(
             torque += tq;
         }
         for k in 0..range.surf_len {
-            let s = surfaces.read((range.surf_start + k) as usize);
+            let s_index = range.surf_start + k;
+            let s = surfaces.read(s_index as usize);
             let control = if s.control >= 0 && (s.control as u32) < params.controls { env.read(row + s.control as usize) } else { 0.0 };
             let out = surface_forces(pose.rotation, pose.translation, com, v.linear, v.angular, wind, rho, control, &s);
-            force += out.force;
-            torque += out.torque;
+            let scale = env.read((params.scale_offset + s_index * nb + batch) as usize);
+            force += out.force * scale;
+            torque += out.torque * scale;
         }
     }
     let mut out = forces.read(gi);

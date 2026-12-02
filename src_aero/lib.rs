@@ -103,6 +103,7 @@ impl AeroHook {
         let controls_len = (model.controls * envs) as u32;
         let air_offset = controls_len;
         let lag_offset = air_offset + 4 * nb;
+        let scale_offset = lag_offset + thrusters.len() as u32 * nb;
         let params = AeroParams {
             bodies,
             batches: nb,
@@ -111,7 +112,7 @@ impl AeroHook {
             dt: rbd_dt(state),
             air_offset,
             lag_offset,
-            _pad0: 0,
+            scale_offset,
         };
         let rw = BufferUsages::STORAGE | BufferUsages::COPY_DST | BufferUsages::COPY_SRC;
         let e = |e: GpuBackendError| format!("{e:?}");
@@ -120,9 +121,12 @@ impl AeroHook {
             if v.is_empty() { vec![T::zeroed()] } else { v }
         }
         // Controls 0; still air of 1.225 kg/m^3; lags at rest.
-        let mut env = vec![0.0f32; (lag_offset + params.thrusters * nb) as usize];
+        let mut env = vec![0.0f32; (scale_offset + surfaces.len() as u32 * nb) as usize];
         for b in 0..nb as usize {
             env[air_offset as usize + 4 * b + 3] = 1.225;
+        }
+        for x in &mut env[scale_offset as usize..] {
+            *x = 1.0;
         }
         Ok(AeroHook {
             kernels: AeroKernels::from_backend(backend).map_err(e)?,
@@ -150,6 +154,12 @@ impl AeroHook {
     /// the air, no spin-up from rest.
     pub fn set_lagged(&mut self, backend: &GpuBackend, lagged: &[f32]) -> Result<(), GpuBackendError> {
         backend.write_buffer(&mut self.env, self.params.lag_offset as u64, lagged)
+    }
+
+    /// Every surface's scale in every environment (surface-major: `s * batches + batch`, the
+    /// surfaces in the model's order): its force and torque times it, its area times it.
+    pub fn set_surface_scales(&mut self, backend: &GpuBackend, scales: &[f32]) -> Result<(), GpuBackendError> {
+        backend.write_buffer(&mut self.env, self.params.scale_offset as u64, scales)
     }
 
     /// The forces for the next step from the state now, written into Layer A's `body_forces`:
