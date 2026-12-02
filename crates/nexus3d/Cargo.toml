@@ -53,3 +53,7 @@ required-features = ["rbd", "mpm"]
 name = "readback"
 path = "tests/readback.rs"
 required-features = ["rbd", "mpm"]
+
+[[example]]
+name = "aero_baseline"
+required-features = ["rbd", "mpm"]
