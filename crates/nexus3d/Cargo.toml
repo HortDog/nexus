@@ -61,3 +61,7 @@ required-features = ["rbd", "mpm"]
 [[example]]
 name = "aero_chain_probe"
 required-features = ["rbd", "mpm"]
+
+[[example]]
+name = "aero_phase0_checks"
+required-features = ["rbd", "mpm"]
