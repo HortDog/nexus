@@ -53,12 +53,20 @@ impl AeroHook {
         let nb = rbd.num_batches();
         let envs = state.num_environments();
         let bodies = rbd.body_poses().len() as u32 / nb.max(1);
+        // One template: the model is keyed by environment 0's handles, and every environment must
+        // hold the same body under the same handle at the same local slot (environments built alike
+        // do), or the tables would put a surface on another environment's other body.
         let local_of = |h| -> Result<u32, String> {
             let slot = state.rigid_body_gpu_index(0, h).ok_or("a body of the model has no GPU slot")? / nb;
             for env in 1..envs {
-                // The handle of a body in another environment is not the template's: the slots of a
-                // body inserted alike are the same, which `rigid_body_gpu_index` says by environment.
-                let _ = env;
+                match state.rigid_body_gpu_index(env, h) {
+                    Some(g) if g == slot * nb + env as u32 => {}
+                    other => {
+                        return Err(format!(
+                            "environment {env} is not built as environment 0: a body of the model is at {other:?} there, not slot {slot}"
+                        ));
+                    }
+                }
             }
             Ok(slot)
         };
