@@ -22,6 +22,9 @@ members = [
     "crates/nexus_aero3d",
     "crates/nexus_aero_rapier3d",
     "crates/nexus_stream3d",
+    "crates/nexus_ctrl_model3d",
+    "crates/nexus_ctrl_shaders3d",
+    "crates/nexus_ctrl3d",
 ]
 resolver = "2"
 
@@ -82,6 +85,8 @@ nexus_rbd_shaders2d = { version = "0.7.0", path = "crates/nexus_rbd_shaders2d", 
 nexus_rbd_shaders3d = { version = "0.7.0", path = "crates/nexus_rbd_shaders3d", default-features = false }
 nexus_aero_model3d = { version = "0.7.0", path = "crates/nexus_aero_model3d" }
 nexus_aero_shaders3d = { version = "0.7.0", path = "crates/nexus_aero_shaders3d", default-features = false }
+nexus_ctrl_model3d = { version = "0.7.0", path = "crates/nexus_ctrl_model3d" }
+nexus_ctrl_shaders3d = { version = "0.7.0", path = "crates/nexus_ctrl_shaders3d", default-features = false }
 nexus_mpm_shaders2d = { version = "0.7.0", path = "crates/nexus_mpm_shaders2d" }
 nexus_mpm_shaders3d = { version = "0.7.0", path = "crates/nexus_mpm_shaders3d" }
 

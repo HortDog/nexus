@@ -1,0 +1,26 @@
+[package]
+name = "nexus_ctrl_model3d"
+authors = { workspace = true }
+description = "PX4's multicopter control cascade for nexus as plain functions (position, attitude, rate, allocation), and its parameters and state as data: what the GPU kernel (nexus_ctrl_shaders3d) and a CPU caller both call. No GPU runtime."
+repository = { workspace = true }
+version = { workspace = true }
+edition = { workspace = true }
+# The control laws are ported from PX4-Autopilot v1.18.0, which is BSD 3-Clause: its notice and
+# licence are in src_ctrl_model/LICENSE-PX4 and go with any copy of this crate.
+license = "BSD-3-Clause AND (MIT OR Apache-2.0)"
+readme = { workspace = true }
+exclude = { workspace = true }
+
+[lib]
+path = "../../src_ctrl_model/lib.rs"
+
+[lints]
+rust.unexpected_cfgs = { level = "warn", check-cfg = ['cfg(target_arch, values("spirv", "nvptx64"))'] }
+
+[dependencies]
+# The GPU's maths (num_traits' Float over spirv-std's on the GPU); no GPU runtime on the host.
+khal-std = { workspace = true }
+glamx = { workspace = true }
+
+[target.'cfg(not(any(target_arch = "spirv", target_arch = "nvptx64")))'.dependencies]
+bytemuck = { workspace = true }

@@ -139,6 +139,17 @@ impl AeroHook {
         })
     }
 
+    /// The buffer every environment's controls are in, a row of [`AeroHook::controls`] each from
+    /// its start: for a kernel that writes them on the GPU (a controller ahead of this hook).
+    pub fn controls_buffer(&mut self) -> &mut GpuBuffer<f32> {
+        &mut self.env
+    }
+
+    /// Controls an environment.
+    pub fn controls(&self) -> u32 {
+        self.params.controls
+    }
+
     /// Every environment's controls, a row of the model's count an environment (environment-major).
     pub fn set_controls(&mut self, backend: &GpuBackend, controls: &[f32]) -> Result<(), GpuBackendError> {
         backend.write_buffer(&mut self.env, 0, controls)

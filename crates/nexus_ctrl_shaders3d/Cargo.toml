@@ -1,0 +1,48 @@
+[package]
+name = "nexus_ctrl_shaders3d"
+authors = { workspace = true }
+description = "PX4's multicopter control cascade for nexus as a kernel (rust-gpu): one thread an environment, writing the aero kernel's controls. The laws are nexus_ctrl_model3d's."
+repository = { workspace = true }
+version = { workspace = true }
+edition = { workspace = true }
+license = "BSD-3-Clause AND (MIT OR Apache-2.0)"
+readme = { workspace = true }
+exclude = { workspace = true }
+links = "nexus_ctrl_shaders3d"
+build = "build.rs"
+
+[lib]
+path = "../../src_ctrl_shaders/lib.rs"
+
+[lints]
+rust.unexpected_cfgs = { level = "warn", check-cfg = [
+    'cfg(target_arch, values("spirv", "nvptx64"))',
+    'cfg(target_arch_is_gpu)',
+] }
+
+[features]
+default = ["entry-points"]
+# Compiles the kernel into the SPIR-V/PTX.
+entry-points = []
+# khal's too: the kernel's generated CPU path is khal's (as nexus_aero_shaders3d).
+cpu = ["khal-std/cpu", "khal/cpu", "nexus_rbd_shaders3d/cpu"]
+cpu-parallel = ["cpu", "khal-std/cpu-parallel"]
+cuda = []
+cuda-oxide = ["cuda", "khal-std/cuda-oxide", "nexus_rbd_shaders3d/cuda-oxide"]
+
+[dependencies]
+nexus_ctrl_model3d = { workspace = true }
+# A body's pose and velocity as the rigid-body step holds them (its kernels not linked in).
+nexus_rbd_shaders3d = { workspace = true, features = ["dim3"] }
+khal-std = { workspace = true }
+glamx = { workspace = true }
+
+[build-dependencies]
+khal-std = { workspace = true }
+
+[target.'cfg(not(any(target_arch = "spirv", target_arch = "nvptx64")))'.dependencies]
+bytemuck = { workspace = true }
+khal = { workspace = true }
+
+[target.'cfg(target_arch = "spirv")'.dependencies]
+spirv-std = "0.10"
