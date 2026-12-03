@@ -414,6 +414,182 @@ pub fn mixer(rotors: &[Rotor]) -> ([Vec4; MAX_MOTORS], [Vec4; MAX_MOTORS]) {
     (rows, effect)
 }
 
+/// A fixed wing's control surface as PX4's allocation is told of it (`CA_SV_CSn_TRQ_R`, `_TRQ_P`,
+/// `_TRQ_Y`): the roll, pitch and yaw torque a unit of its command gives.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Surface {
+    pub torque: [f32; 3],
+}
+
+/// PX4's fixed-wing parameters that the attitude and rate stages read, by PX4's names and in its
+/// units. [`fw_params`] does to them what PX4's modules do.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FwGains {
+    /// s.
+    pub fw_r_tc: f32,
+    pub fw_p_tc: f32,
+    /// Degrees a second.
+    pub fw_r_rmax: f32,
+    pub fw_p_rmax_pos: f32,
+    pub fw_p_rmax_neg: f32,
+    pub fw_y_rmax: f32,
+    pub fw_rr_p: f32,
+    pub fw_rr_i: f32,
+    pub fw_rr_d: f32,
+    pub fw_rr_ff: f32,
+    pub fw_rr_imax: f32,
+    pub fw_pr_p: f32,
+    pub fw_pr_i: f32,
+    pub fw_pr_d: f32,
+    pub fw_pr_ff: f32,
+    pub fw_pr_imax: f32,
+    pub fw_yr_p: f32,
+    pub fw_yr_i: f32,
+    pub fw_yr_d: f32,
+    pub fw_yr_ff: f32,
+    pub fw_yr_imax: f32,
+    /// m/s.
+    pub fw_airspd_stall: f32,
+    pub fw_airspd_min: f32,
+    pub fw_airspd_trim: f32,
+    pub fw_airspd_max: f32,
+    pub fw_arsp_scale_en: bool,
+    pub trim_roll: f32,
+    pub trim_pitch: f32,
+    pub trim_yaw: f32,
+    pub fw_dtrim_r_vmin: f32,
+    pub fw_dtrim_p_vmin: f32,
+    pub fw_dtrim_y_vmin: f32,
+    pub fw_dtrim_r_vmax: f32,
+    pub fw_dtrim_p_vmax: f32,
+    pub fw_dtrim_y_vmax: f32,
+    pub fw_rll_to_yaw_ff: f32,
+    pub fw_gc_en: bool,
+    pub fw_gc_gain_min: f32,
+    /// Hz.
+    pub imu_gyro_cutoff: f32,
+    pub imu_dgyro_cutoff: f32,
+}
+
+/// The fixed-wing laws' parameters for a step of `dt` seconds from PX4's values
+/// (`FixedwingAttitudeControl::parameters_update`, `FixedwingRateControl::parameters_update`,
+/// `VehicleAngularVelocity::ResetFilters`).
+pub fn fw_params(g: &FwGains, dt: f32, actuators: u32) -> crate::fixed_wing::FwParams {
+    let rad = core::f32::consts::PI / 180.0;
+    let (gyro_b, gyro_a1, gyro_a2) = lp2_coefficients(1.0 / dt, g.imu_gyro_cutoff);
+    crate::fixed_wing::FwParams {
+        att_p: Vec3::new(1.0 / g.fw_r_tc.max(0.01), 1.0 / g.fw_p_tc.max(0.01), 1.0),
+        roll_rate_max: g.fw_r_rmax * rad,
+        pitch_rate_max_pos: g.fw_p_rmax_pos * rad,
+        pitch_rate_max_neg: g.fw_p_rmax_neg * rad,
+        yaw_rate_max: g.fw_y_rmax * rad,
+        rate_p: Vec3::new(g.fw_rr_p, g.fw_pr_p, g.fw_yr_p),
+        rate_i: Vec3::new(g.fw_rr_i, g.fw_pr_i, g.fw_yr_i),
+        rate_d: Vec3::new(g.fw_rr_d, g.fw_pr_d, g.fw_yr_d),
+        rate_ff: Vec3::new(g.fw_rr_ff, g.fw_pr_ff, g.fw_yr_ff),
+        rate_int_lim: Vec3::new(g.fw_rr_imax, g.fw_pr_imax, g.fw_yr_imax),
+        airspeed_stall: g.fw_airspd_stall,
+        airspeed_min: g.fw_airspd_min,
+        airspeed_trim: g.fw_airspd_trim,
+        airspeed_max: g.fw_airspd_max,
+        airspeed_scaling: g.fw_arsp_scale_en,
+        // `_kAirspeedFilterTimeConstant` (`FixedwingRateControl.hpp:141`).
+        airspeed_tc: 1.0,
+        trim: Vec3::new(g.trim_roll, g.trim_pitch, g.trim_yaw),
+        dtrim_vmin: Vec3::new(g.fw_dtrim_r_vmin, g.fw_dtrim_p_vmin, g.fw_dtrim_y_vmin),
+        dtrim_vmax: Vec3::new(g.fw_dtrim_r_vmax, g.fw_dtrim_p_vmax, g.fw_dtrim_y_vmax),
+        roll_to_yaw_ff: g.fw_rll_to_yaw_ff,
+        gain_compression: g.fw_gc_en,
+        gain_min: g.fw_gc_gain_min,
+        gyro_b,
+        gyro_a1,
+        gyro_a2,
+        dgyro_alpha: if g.imu_dgyro_cutoff > 0.0 { alpha_coefficient(1.0 / dt, g.imu_dgyro_cutoff).unwrap_or(1.0) } else { 1.0 },
+        dt,
+        actuators,
+    }
+}
+
+/// Each actuator's row of the mix and its limits for a fixed wing of `motors` motors pulling
+/// forward and `surfaces` control surfaces: PX4's effectiveness matrix (a motor is thrust along x
+/// and no torque: `enablePropellerTorque(false)`; a surface is its torques), its pseudo-inverse,
+/// and the thrust's scale (`updateControlAllocationMatrixScale` with roll, pitch and yaw not
+/// normalised, as PX4's default is and its fixed wing's). PX4's order: the motors, then the
+/// surfaces.
+pub fn fw_mixer(motors: usize, surfaces: &[Surface]) -> ([Vec4; MAX_MOTORS], [Vec4; MAX_MOTORS]) {
+    let n = motors + surfaces.len();
+    assert!(n <= MAX_MOTORS, "at most {MAX_MOTORS} actuators");
+    const COLS: usize = 16;
+    let mut e = zeros(6, COLS);
+    // A motor is thrust along x. The thrust coefficient's size goes out in the scale: 1 here.
+    for thrust in e[3].iter_mut().take(motors) {
+        *thrust = 1.0;
+    }
+    for (i, s) in surfaces.iter().enumerate() {
+        for axis in 0..3 {
+            e[axis][motors + i] = s.torque[axis];
+        }
+    }
+    let mut mix = geninv(&e);
+    // The thrust's scale: the mean of its column over the actuators that have any.
+    let count = (0..n).filter(|i| mix[*i][3].abs() > f32::EPSILON).count();
+    let scale = if count > 0 { (0..n).map(|i| mix[i][3].abs()).sum::<f32>() / count as f32 } else { 1.0 };
+    let mut rows = [Vec4::ZERO; MAX_MOTORS];
+    let mut limits = [Vec4::ZERO; MAX_MOTORS];
+    for i in 0..n {
+        if scale > f32::EPSILON {
+            mix[i][3] /= scale;
+        }
+        for x in mix[i].iter_mut() {
+            if x.abs() < 1.0e-3 {
+                *x = 0.0;
+            }
+        }
+        rows[i] = Vec4::new(mix[i][0], mix[i][1], mix[i][2], mix[i][3]);
+        limits[i] = if i < motors { Vec4::new(0.0, 1.0, 0.0, 0.0) } else { Vec4::new(-1.0, 1.0, 0.0, 0.0) };
+    }
+    (rows, limits)
+}
+
+/// The fixed wing's attitude and rate stages and allocation for one vehicle on the CPU
+/// ([`crate::fixed_wing::fw_step`]). Its commands are PX4's actuators', the motors first and then
+/// the surfaces.
+#[derive(Clone, Debug)]
+pub struct FwCascade {
+    pub params: crate::fixed_wing::FwParams,
+    pub mix: [Vec4; MAX_MOTORS],
+    pub limits: [Vec4; MAX_MOTORS],
+    pub state: crate::fixed_wing::FwState,
+    pub body_to_frd: Quat,
+    pub world_to_ned: Quat,
+}
+
+impl FwCascade {
+    pub fn new(gains: &FwGains, dt: f32, motors: usize, surfaces: &[Surface], body_to_frd: Quat, world_to_ned: Quat) -> FwCascade {
+        let (mix, limits) = fw_mixer(motors, surfaces);
+        FwCascade { params: fw_params(gains, dt, (motors + surfaces.len()) as u32), mix, limits, state: crate::fixed_wing::FwState::reset(), body_to_frd, world_to_ned }
+    }
+
+    /// The controller back to having done nothing, flying `thrust` with no rate asked until its
+    /// first setpoint.
+    pub fn reset(&mut self, thrust: f32) {
+        self.state = crate::fixed_wing::FwState::reset();
+        self.state.thrust_sp = thrust;
+    }
+
+    /// A step: each actuator's command for `body` and `sp`.
+    pub fn step(&mut self, body: &BodyState, sp: &Setpoint) -> [f32; MAX_MOTORS] {
+        let q = (self.world_to_ned * body.rotation * self.body_to_frd.conjugate()).normalize();
+        let x = crate::types::Px4State {
+            q,
+            rates: self.body_to_frd * (body.rotation.conjugate() * body.angvel),
+            position: self.world_to_ned * body.position,
+            velocity: self.world_to_ned * body.linvel,
+        };
+        crate::fixed_wing::fw_step(&self.params, &self.mix, &self.limits, &mut self.state, sp, &x)
+    }
+}
+
 /// The cascade for one vehicle on the CPU: the same [`crate::step`] the kernel calls.
 #[derive(Clone, Debug)]
 pub struct Cascade {
@@ -482,6 +658,24 @@ mod tests {
                 assert!((got - want).abs() < 1e-5, "axis {axis}: {given:?}");
             }
         }
+    }
+
+    #[test]
+    fn a_fixed_wing_s_mix_is_a_command_an_axis() {
+        // One motor, an aileron channel, an elevator and a rudder of torque 1 (PX4's actuators'
+        // order: the motor first): the motor is the thrust, each surface the torque of its axis.
+        let surfaces = [Surface { torque: [1.0, 0.0, 0.0] }, Surface { torque: [0.0, 1.0, 0.0] }, Surface { torque: [0.0, 0.0, 1.0] }];
+        let (mix, limits) = fw_mixer(1, &surfaces);
+        let want = [[0.0, 0.0, 0.0, 1.0], [1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]];
+        for (row, w) in mix.iter().zip(want) {
+            assert!((*row - Vec4::from(w)).length() < 1e-6, "{mix:?}");
+        }
+        assert_eq!((limits[0].x, limits[0].y, limits[1].x, limits[1].y), (0.0, 1.0, -1.0, 1.0));
+        // Two aileron channels of torque 0.5 against each other's sign (PX4's own planes): each is
+        // the roll torque asked, with its sign.
+        let pair = [Surface { torque: [-0.5, 0.0, 0.0] }, Surface { torque: [0.5, 0.0, 0.0] }];
+        let (mix, _) = fw_mixer(1, &pair);
+        assert!((mix[1].x + 1.0).abs() < 1e-5 && (mix[2].x - 1.0).abs() < 1e-5, "{mix:?}");
     }
 
     #[test]
