@@ -167,6 +167,17 @@ impl AeroHook {
         backend.write_buffer(&mut self.env, self.params.lag_offset as u64, lagged)
     }
 
+    /// One environment's thrusters' lags, each at a value (0 to 1), in the order this hook holds
+    /// its thrusters (the model's, sorted by body: the model's own for a vehicle of one body): an
+    /// episode's reset, the others left as they are.
+    pub fn set_lagged_env(&mut self, backend: &GpuBackend, env: usize, lagged: &[f32]) -> Result<(), GpuBackendError> {
+        for (t, x) in lagged.iter().enumerate().take(self.params.thrusters as usize) {
+            let at = self.params.lag_offset + t as u32 * self.params.batches + env as u32;
+            backend.write_buffer(&mut self.env, at as u64, core::slice::from_ref(x))?;
+        }
+        Ok(())
+    }
+
     /// Every surface's scale in every environment (surface-major: `s * batches + batch`, the
     /// surfaces in the model's order): its force and torque times it, its area times it.
     pub fn set_surface_scales(&mut self, backend: &GpuBackend, scales: &[f32]) -> Result<(), GpuBackendError> {
