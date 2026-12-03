@@ -632,12 +632,17 @@ pub fn fw_path_stage(p: &FwPathParams, s: &mut FwPathState, x: &Px4State, eas: f
     let load_factor = 1.0 / roll_now.cos().max(EPS);
     let eas_min = p.airspeed_min * (p.weight_ratio * load_factor).sqrt();
     // `adapt_airspeed_setpoint`: the trim airspeed, no less than the guidance asked at its last
-    // run, within the least and the most, slewed at 1 m/s^2 from the airspeed it had.
+    // run, within the least and the most, slewed at 1 m/s^2. PX4's slew begins from the airspeed
+    // it has only at the controller's first run ever, which is on the ground before it is armed
+    // (the controller runs in any mode that holds a place or a height), where it comes to the
+    // trim within seconds and is left there: so a path begun in flight begins at the trim. (Measured
+    // against PX4 flying 10.3 m/s with a trim of 9: its throttle's first four values on a path
+    // were 0.2526, 0.2069, 0.2022, 0.1983; the port's begun from the airspeed it had 0.252, 0.249,
+    // 0.244, and begun at the trim 0.2531, 0.2063, 0.2016, 0.1979.)
     let trim = constrain(p.airspeed_trim * p.weight_ratio.sqrt(), p.airspeed_min, p.airspeed_max);
     let asked = constrain(trim.max(s.min_airspeed), eas_min, p.airspeed_max);
     if begin {
-        s.airspeed_sp = constrain(eas, eas_min, p.airspeed_max);
-        s.min_airspeed = 0.0;
+        s.airspeed_sp = asked;
     } else if s.airspeed_sp < eas_min {
         s.airspeed_sp = eas_min;
     } else if s.airspeed_sp > p.airspeed_max {
