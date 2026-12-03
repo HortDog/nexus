@@ -52,7 +52,16 @@ async fn backend() -> GpuBackend {
         #[cfg(feature = "webgpu")]
         {
             let w = khal::backend::WebGpu::default().await.expect("WebGPU");
-            println!("backend: webgpu");
+            // Which adapter: asked for as khal asks for its own (a software one is not a GPU's result).
+            use khal::re_exports::wgpu;
+            let asked = wgpu::RequestAdapterOptions { power_preference: wgpu::PowerPreference::HighPerformance, ..Default::default() };
+            match wgpu::Instance::default().request_adapter(&asked).await {
+                Ok(adapter) => {
+                    let info = adapter.get_info();
+                    println!("backend: webgpu on {} ({:?}, {:?})", info.name, info.backend, info.device_type);
+                }
+                Err(_) => println!("backend: webgpu"),
+            }
             return GpuBackend::WebGpu(w);
         }
         #[allow(unreachable_code)]
