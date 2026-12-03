@@ -91,9 +91,10 @@ pub struct FwKernelParams {
 }
 
 /// Each environment's controls for this step from its root body's state now and its setpoint, by
-/// PX4's fixed-wing attitude and rate stages: one thread an environment. `mixes` has a row a
+/// PX4's fixed-wing stages (a path's height and course, attitude, rates): one thread an environment. `mixes` has a row a
 /// control (its `mix` the actuator's row, its `effect` the actuator's limits). An environment
-/// whose setpoint's entry is neither rates nor attitude is left alone.
+/// whose setpoint has no entry is left alone; a position entry is a path
+/// (`nexus_ctrl_model3d::fw_path`).
 #[cfg(any(feature = "entry-points", not(target_arch = "spirv")))]
 #[spirv_bindgen]
 #[spirv(compute(threads(64)))]
@@ -114,7 +115,7 @@ pub fn gpu_ctrl_fixed_wing(
     }
     let b = batch as usize;
     let sp = setpoints.read(b);
-    if sp.entry > nexus_ctrl_model3d::types::ENTRY_ATTITUDE {
+    if sp.entry > ENTRY_POSITION {
         return;
     }
     let p = params.fw;

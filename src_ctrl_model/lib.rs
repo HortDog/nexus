@@ -27,6 +27,7 @@ pub mod attitude;
 pub mod cascade;
 pub mod filters;
 pub mod fixed_wing;
+pub mod fw_path;
 #[cfg(not(any(target_arch = "spirv", target_arch = "nvptx64")))]
 pub mod host;
 pub mod position;

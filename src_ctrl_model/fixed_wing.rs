@@ -5,12 +5,13 @@
 //! Plain functions with their parameters and state as data, as the multicopter's are, and
 //! [`fw_step`], the two stages and allocation a step on. The kernel (`gpu_ctrl_fixed_wing`) and the
 //! CPU caller ([`crate::host::FwCascade`]) call the same [`fw_step_body`]. PX4's height and course
-//! control (TECS, its lateral guidance) are not here: Sighthound's docs/aero/F3.md, 3.8, says how far the fixed wing
+//! control for a path given in offboard is [`crate::fw_path`]: Sighthound's docs/aero/F3.md, 3.8, says how far the fixed wing
 //! has got.
 
 use crate::attitude::canonical;
 use crate::filters::{alpha_of, alpha_step, lp2, lp2_reset};
-use crate::types::{BodyState, ENTRY_ATTITUDE, ENTRY_RATES, MAX_MOTORS, Px4State, Setpoint};
+use crate::fw_path::{FwPathParams, FwPathState, PATH_STARTED, fw_path_stage};
+use crate::types::{BodyState, ENTRY_ATTITUDE, ENTRY_POSITION, ENTRY_RATES, MAX_MOTORS, Px4State, Setpoint};
 use glamx::{Quat, Vec3, Vec4};
 #[allow(unused_imports)]
 use khal_std::num_traits::Float;
@@ -73,6 +74,8 @@ pub struct FwParams {
     pub _pad0: u32,
     pub _pad1: u32,
     pub _pad2: u32,
+    /// The height and course control for a path ([`crate::fw_path`]).
+    pub path: FwPathParams,
 }
 
 /// [`FwState::flags`]: the airspeed's low-pass has its first sample; the gyro's has.
@@ -110,6 +113,8 @@ pub struct FwState {
     pub _pad5: f32,
     pub rates_sp: Vec3,
     pub _pad6: f32,
+    /// The path stage's.
+    pub path: FwPathState,
 }
 
 impl Default for FwState {
@@ -141,6 +146,7 @@ impl FwState {
             _pad5: 0.0,
             rates_sp: Vec3::ZERO,
             _pad6: 0.0,
+            path: FwPathState::reset(),
         }
     }
 
@@ -299,9 +305,11 @@ pub fn fw_allocate(mix: &[Vec4; MAX_MOTORS], limits: &[Vec4; MAX_MOTORS], n: u32
 /// [`crate::cascade::step`] is for the multicopter: the rate stage and allocation first, on the
 /// rate setpoint the attitude stage left at the step before; then the attitude stage. `x` is the
 /// body in PX4's frames; the airspeed is its speed along its own nose (still air). The entry is
-/// [`ENTRY_RATES`] or [`ENTRY_ATTITUDE`]; for any other the commands are all 0.
+/// [`ENTRY_RATES`], [`ENTRY_ATTITUDE`] or, for a path, [`ENTRY_POSITION`] (the setpoint's `v` the
+/// place north, east, down; its `q`'s x and y the direction along the path, north and east); for
+/// no entry the commands are all 0.
 pub fn fw_step(p: &FwParams, mix: &[Vec4; MAX_MOTORS], limits: &[Vec4; MAX_MOTORS], s: &mut FwState, sp: &Setpoint, x: &Px4State) -> [f32; MAX_MOTORS] {
-    if sp.entry != ENTRY_RATES && sp.entry != ENTRY_ATTITUDE {
+    if sp.entry > ENTRY_POSITION {
         return [0.0; MAX_MOTORS];
     }
     let dt = p.dt;
@@ -327,6 +335,27 @@ pub fn fw_step(p: &FwParams, mix: &[Vec4; MAX_MOTORS], limits: &[Vec4; MAX_MOTOR
         s.rates_sp = fw_attitude_stage(p, x.q, sp.q, airspeed);
         s.thrust_sp = sp.thrust;
     }
+    if sp.entry == ENTRY_POSITION {
+        // A path: the attitude stage on the setpoint the path stage left at its last run, then
+        // the path stage, every `every`th step from the first the path is asked (PX4's runs with
+        // its local position, at half the rate of its attitude).
+        if (s.path.flags & PATH_STARTED) != 0 {
+            s.rates_sp = fw_attitude_stage(p, x.q, s.path.att_sp, airspeed);
+            s.thrust_sp = s.path.thrust;
+        }
+        let every = p.path.every.max(1);
+        // (Not `is_multiple_of`: the shader toolchain's Rust is older than it.)
+        #[allow(clippy::manual_is_multiple_of)]
+        let due = s.path.ticks % every == 0;
+        if due {
+            fw_path_stage(&p.path, &mut s.path, x, airspeed, sp.v, (sp.q.x, sp.q.y), dt * every as f32);
+        }
+        s.path.ticks += 1;
+    } else {
+        // Asked again later, the path stage begins again (PX4's TECS does after a second unrun).
+        s.path.flags = 0;
+        s.path.ticks = 0;
+    }
     out
 }
 
@@ -348,8 +377,8 @@ mod tests {
 
     #[test]
     fn the_gpu_s_layouts_are_multiples_of_16_bytes() {
-        assert_eq!(core::mem::size_of::<FwParams>(), 240);
-        assert_eq!(core::mem::size_of::<FwState>(), 160);
+        assert_eq!(core::mem::size_of::<FwParams>(), 240 + 192);
+        assert_eq!(core::mem::size_of::<FwState>(), 160 + 96);
     }
 
     /// PX4 v1.18.0's fixed-wing defaults, with a 9 m/s aeroplane's airspeeds.
@@ -390,6 +419,7 @@ mod tests {
             _pad0: 0,
             _pad1: 0,
             _pad2: 0,
+            path: crate::fw_path::tests::defaults(),
         }
     }
 

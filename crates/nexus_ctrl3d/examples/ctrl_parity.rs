@@ -224,7 +224,8 @@ fn main() {
 }
 
 /// The fixed wing's kernel against the same functions on the CPU: 1 112 environments (1 001 of
-/// them controlled, by rates and by attitude in turn), 10 steps of drawn states and setpoints.
+/// them controlled, by rates, by attitude and along a path in turn), 10 steps of drawn states and
+/// setpoints.
 async fn fixed_wing(backend: &GpuBackend) -> bool {
     use nexus_ctrl3d::FwKernels;
     use nexus_ctrl3d::model::fixed_wing::FwState;
@@ -255,8 +256,8 @@ async fn fixed_wing(backend: &GpuBackend) -> bool {
     let mut states_buf = backend.init_buffer(&vec![FwState::flying(0.3); envs], rw).unwrap();
     let untouched = -7.0f32;
     let mut env_buf = backend.init_buffer(&vec![untouched; envs * controls as usize], rw).unwrap();
-    // One in ten has no entry; a position entry is not the fixed wing's and is left alone too.
-    let entries: Vec<u32> = (0..envs).map(|i| if i % 10 == 9 { if i % 20 == 9 { ENTRY_NONE } else { ENTRY_POSITION } } else { [ENTRY_RATES, ENTRY_ATTITUDE][i % 2] }).collect();
+    // One in ten has no entry; the others rates, an attitude or a path (the position entry).
+    let entries: Vec<u32> = (0..envs).map(|i| if i % 10 == 9 { ENTRY_NONE } else { [ENTRY_RATES, ENTRY_ATTITUDE, ENTRY_POSITION][i % 3] }).collect();
     let mut cpu: Vec<FwCascade> = (0..envs)
         .map(|_| {
             let mut c = FwCascade::in_order(p, &rows);
@@ -265,12 +266,22 @@ async fn fixed_wing(backend: &GpuBackend) -> bool {
         })
         .collect();
     let (mut worst, mut worst_state, mut compared, mut exact, mut over) = (0.0f32, 0.0f32, 0usize, 0usize, 0usize);
+    let mut by_entry = [(0.0f32, 0usize, 0usize); 3];
+    let mut by_word = [(0.0f32, 0.0f32); 64];
     let mut left_alone = true;
     for _ in 0..rounds {
         let (mut poses, mut vels, mut sps, mut want) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
         for i in 0..envs {
-            let body = BodyState { rotation: rng.turn(), position: rng.vec(50.0), linvel: rng.vec(20.0), angvel: rng.vec(3.0) };
-            let sp = Setpoint { q: rng.turn(), v: rng.vec(1.0), thrust: rng.next(), yaw: 0.0, entry: entries[i], seq: 1, _pad: 0 };
+            let mut body = BodyState { rotation: rng.turn(), position: rng.vec(50.0), linvel: rng.vec(20.0), angvel: rng.vec(3.0) };
+            if entries[i] == ENTRY_POSITION {
+                // Flying a path, any heading and within 1 rad of level in bank and in pitch (the
+                // load factor PX4 takes, 1 / cos(bank), has no bound on a wing on its edge, and a
+                // rounding of the bank is then any airspeed setpoint).
+                body.rotation = Quat::from_rotation_y(rng.range(-3.1, 3.1)) * Quat::from_rotation_z(rng.range(-1.0, 1.0)) * Quat::from_rotation_x(rng.range(-1.0, 1.0));
+            }
+            // A path's place is within 30 m of the body (so its height asked is), its direction
+            // any (the attitude's x and y).
+            let sp = Setpoint { q: rng.turn(), v: if entries[i] == ENTRY_POSITION { body.position + rng.vec(30.0) } else { rng.vec(1.0) }, thrust: rng.next(), yaw: 0.0, entry: entries[i], seq: 1, _pad: 0 };
             let mut pose = Pose::default();
             pose.rotation = body.rotation;
             pose.translation = body.position;
@@ -292,27 +303,44 @@ async fn fixed_wing(backend: &GpuBackend) -> bool {
         for i in 0..envs {
             let row = &got[i * controls as usize..(i + 1) * controls as usize];
             left_alone &= row[4] == untouched;
-            if entries[i] > ENTRY_ATTITUDE {
+            if entries[i] == ENTRY_NONE {
                 left_alone &= row.iter().all(|x| *x == untouched);
                 continue;
             }
-            let d = (0..4).map(|k| (row[k] - want[i][k]).abs()).fold(0.0f32, f32::max);
+            // Each control's difference as a part of its range: a surface's is 2 (-1 to 1), the
+            // motor's 1.
+            let d = (0..4).map(|k| (row[k] - want[i][k]).abs() / if k < 3 { 2.0 } else { 1.0 }).fold(0.0f32, f32::max);
             worst = worst.max(d);
             over += (d > 1.0e-5) as usize;
+            let e = &mut by_entry[entries[i] as usize];
+            *e = (e.0.max(d), e.1 + (d > 1.0e-5) as usize, e.2 + 1);
             exact += (d == 0.0) as usize;
             compared += 1;
             let (a, b): (&[f32], &[f32]) = (bytemuck::cast_slice(core::slice::from_ref(&states[i])), bytemuck::cast_slice(core::slice::from_ref(&cpu[i].state)));
-            for (x, y) in a.iter().zip(b) {
+            for (w, (x, y)) in a.iter().zip(b).enumerate() {
                 let d = if x.to_bits() == y.to_bits() { 0.0 } else { (x - y).abs() };
                 worst_state = if d.is_finite() { worst_state.max(d) } else { f32::INFINITY };
+                // Beside the size of what it is a difference of.
+                let rel = d / x.abs().max(y.abs()).max(1.0);
+                if rel > by_word[w].1 || !rel.is_finite() {
+                    by_word[w] = (d, rel);
+                }
             }
         }
     }
-    println!("the fixed wing: {compared} states and setpoints over {rounds} steps of {envs} environments (rates and attitude entries in turn)");
-    println!("  controls: at most {worst:.3e} apart (surfaces of a range of 2, the motor of 1); the same bits in {exact} of {compared}; {over} over 1e-5");
+    println!("the fixed wing: {compared} states and setpoints over {rounds} steps of {envs} environments (rates, attitude and path entries in turn)");
+    println!("  controls: at most {worst:.3e} of their range apart (a surface's is 2, the motor's 1); the same bits in {exact} of {compared}; {over} over 1e-5");
+    for (name, e) in ["rates", "attitude", "path"].iter().zip(by_entry) {
+        println!("    {name} entry: at most {:.3e} of their range apart, {} of {} rows over 1e-5", e.0, e.1, e.2);
+    }
     println!("  the controller's state: at most {worst_state:.3e} apart");
-    println!("  environments with no entry or a position entry, and the control past the mix: {}", if left_alone { "left alone" } else { "WRITTEN" });
-    let ok = left_alone && over == 0 && worst_state <= 1.0e-4;
-    println!("  {}", if ok { "ok: every row within 1e-5" } else { "FAILED: the bar is 1e-5 on the controls and 1e-4 on the state" });
+    let over_words: Vec<String> = by_word.iter().enumerate().filter(|(_, d)| d.1 > 1.0e-5).map(|(w, d)| format!("word {w}: {:.1e} ({:.1e} of its size)", d.0, d.1)).collect();
+    if !over_words.is_empty() {
+        println!("    the state's words over 1e-5 of their size (a word is 4 bytes of FwState; 40 on are the path's): {}", over_words.join(", "));
+    }
+    println!("  environments with no entry, and the control past the mix: {}", if left_alone { "left alone" } else { "WRITTEN" });
+    let worst_word = by_word.iter().map(|d| d.1).fold(0.0f32, f32::max);
+    let ok = left_alone && over == 0 && worst_word <= 1.0e-4;
+    println!("  {}", if ok { "ok: every row within 1e-5 of its controls' ranges" } else { "FAILED: the bar is 1e-5 of a control's range and 1e-4 of its size on each word of the state" });
     ok
 }

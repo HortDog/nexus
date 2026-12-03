@@ -469,6 +469,171 @@ pub struct FwGains {
     /// Hz.
     pub imu_gyro_cutoff: f32,
     pub imu_dgyro_cutoff: f32,
+    /// The height and course control's.
+    pub path: FwPathGains,
+}
+
+/// PX4's parameters for a fixed wing's height and course control, by their names (degrees where
+/// PX4's are), with the air's density where it flies.
+#[derive(Copy, Clone, Debug, PartialEq)]
+pub struct FwPathGains {
+    pub npfg_period: f32,
+    pub npfg_damping: f32,
+    pub npfg_lb_period: bool,
+    pub npfg_ub_period: bool,
+    pub npfg_roll_tc: f32,
+    pub npfg_period_sf: f32,
+    pub fw_r_lim: f32,
+    pub fw_pn_r_slew_max: f32,
+    pub fw_gnd_spd_min: f32,
+    pub fw_thr_trim: f32,
+    pub fw_thr_aspd_min: f32,
+    pub fw_thr_aspd_max: f32,
+    pub fw_thr_min: f32,
+    pub fw_thr_max: f32,
+    pub fw_t_clmb_max: f32,
+    pub fw_t_sink_max: f32,
+    pub fw_t_sink_min: f32,
+    pub fw_t_clmb_r_sp: f32,
+    pub fw_t_sink_r_sp: f32,
+    pub fw_t_vert_acc: f32,
+    pub fw_t_alt_tc: f32,
+    pub fw_t_hrate_ff: f32,
+    pub fw_t_tas_tc: f32,
+    pub fw_t_spdweight: f32,
+    pub fw_t_ptch_damp: f32,
+    pub fw_t_i_gain_pit: f32,
+    pub fw_t_seb_r_ff: f32,
+    pub fw_t_thr_damping: f32,
+    pub fw_t_thr_integ: f32,
+    pub fw_thr_slew_max: f32,
+    pub fw_t_ste_r_tc: f32,
+    pub fw_t_rll2thr: f32,
+    pub fw_t_f_alt_err: f32,
+    pub fw_p_lim_min: f32,
+    pub fw_p_lim_max: f32,
+    pub fw_psp_off: f32,
+    pub weight_base: f32,
+    pub weight_gross: f32,
+    /// The air's density as PX4 has it from its barometer and temperature, kg/m^3.
+    pub rho: f32,
+    /// The stage runs every this many steps (2: PX4's local position at 125 Hz of a 250 Hz step).
+    pub every: u32,
+}
+
+impl FwPathGains {
+    /// PX4 v1.18.0's defaults (`fw_lat_long_params.yaml`, `fw_mode_manager_params.yaml`,
+    /// `performance_model_params.yaml`), at sea level.
+    pub fn px4_defaults() -> FwPathGains {
+        FwPathGains {
+            npfg_period: 10.0,
+            npfg_damping: 0.7,
+            npfg_lb_period: true,
+            npfg_ub_period: true,
+            npfg_roll_tc: 0.5,
+            npfg_period_sf: 1.5,
+            fw_r_lim: 50.0,
+            fw_pn_r_slew_max: 90.0,
+            fw_gnd_spd_min: 5.0,
+            fw_thr_trim: 0.6,
+            fw_thr_aspd_min: 0.0,
+            fw_thr_aspd_max: 0.0,
+            fw_thr_min: 0.0,
+            fw_thr_max: 1.0,
+            fw_t_clmb_max: 5.0,
+            fw_t_sink_max: 5.0,
+            fw_t_sink_min: 2.0,
+            fw_t_clmb_r_sp: 3.0,
+            fw_t_sink_r_sp: 2.0,
+            fw_t_vert_acc: 7.0,
+            fw_t_alt_tc: 5.0,
+            fw_t_hrate_ff: 0.5,
+            fw_t_tas_tc: 5.0,
+            fw_t_spdweight: 1.0,
+            fw_t_ptch_damp: 0.1,
+            fw_t_i_gain_pit: 0.1,
+            fw_t_seb_r_ff: 1.0,
+            fw_t_thr_damping: 0.05,
+            fw_t_thr_integ: 0.02,
+            fw_thr_slew_max: 0.0,
+            fw_t_ste_r_tc: 0.4,
+            fw_t_rll2thr: 15.0,
+            fw_t_f_alt_err: -1.0,
+            fw_p_lim_min: -30.0,
+            fw_p_lim_max: 30.0,
+            fw_psp_off: 0.0,
+            weight_base: -1.0,
+            weight_gross: -1.0,
+            rho: 1.225,
+            every: 2,
+        }
+    }
+}
+
+/// The path stage's parameters from PX4's values (`FwLateralLongitudinalControl::parameters_update`,
+/// `FixedWingModeManager::parameters_update`, `PerformanceModel`), with the airspeeds `g` has.
+pub fn fw_path_params(g: &FwGains) -> crate::fw_path::FwPathParams {
+    let rad = core::f32::consts::PI / 180.0;
+    let q = &g.path;
+    // `getWeightRatio`.
+    let weight_ratio = if q.weight_base > f32::EPSILON && q.weight_gross > f32::EPSILON { (q.weight_gross / q.weight_base).clamp(0.5, 2.0) } else { 1.0 };
+    // `sanitiseAirDensity`, `getAirDensityThrottleScale`: sea level's 1.225 and 11 km's 0.3639.
+    let rho = q.rho.max(0.3639);
+    let eas2tas = (1.225 / rho).sqrt();
+    let damping = q.npfg_damping.clamp(1.0e-6, 1.0);
+    let period = q.npfg_period.max(1.0e-6);
+    crate::fw_path::FwPathParams {
+        npfg_period: period,
+        npfg_damping: damping,
+        npfg_roll_tc: q.npfg_roll_tc,
+        npfg_period_sf: q.npfg_period_sf,
+        npfg_lb: q.npfg_lb_period as u32,
+        npfg_ub: q.npfg_ub_period as u32,
+        // The heading controller takes the parameters as they are (`setPGainFromPeriodAndDamping`).
+        heading_p: 4.0 * core::f32::consts::PI * q.npfg_damping / q.npfg_period.max(f32::EPSILON),
+        lateral_accel_max: (q.fw_r_lim * rad).tan() * crate::ONE_G,
+        roll_slew: q.fw_pn_r_slew_max * rad,
+        gnd_spd_min: q.fw_gnd_spd_min,
+        // The airspeed selector's ratio is held within 0.9 and 2 (`updateAirspeed`).
+        eas2tas: eas2tas.clamp(0.9, 2.0),
+        throttle_density_scale: eas2tas.clamp(1.0, (1.225f32 / 0.3639).sqrt()),
+        airspeed_min: g.fw_airspd_min,
+        airspeed_trim: g.fw_airspd_trim,
+        airspeed_max: g.fw_airspd_max,
+        weight_ratio,
+        thr_trim: q.fw_thr_trim,
+        thr_aspd_min: q.fw_thr_aspd_min,
+        thr_aspd_max: q.fw_thr_aspd_max,
+        thr_min: q.fw_thr_min,
+        thr_max: q.fw_thr_max,
+        max_climb: q.fw_t_clmb_max / weight_ratio,
+        max_sink: q.fw_t_sink_max,
+        min_sink: q.fw_t_sink_min * (weight_ratio * 1.225 / rho).sqrt(),
+        climb_target: q.fw_t_clmb_r_sp,
+        sink_target: q.fw_t_sink_r_sp,
+        vert_acc: q.fw_t_vert_acc,
+        alt_error_gain: 1.0 / q.fw_t_alt_tc.max(0.1),
+        alt_rate_ff: q.fw_t_hrate_ff,
+        tas_error_gain: 1.0 / q.fw_t_tas_tc.max(0.1),
+        speed_weight: q.fw_t_spdweight,
+        pitch_damp: q.fw_t_ptch_damp,
+        integ_pitch: q.fw_t_i_gain_pit,
+        seb_rate_ff: q.fw_t_seb_r_ff,
+        thr_damp: q.fw_t_thr_damping,
+        integ_thr: q.fw_t_thr_integ,
+        thr_slew: q.fw_thr_slew_max,
+        ste_rate_tc: q.fw_t_ste_r_tc,
+        load_factor_correction: q.fw_t_rll2thr,
+        fast_alt_err: q.fw_t_f_alt_err,
+        pitch_min: q.fw_p_lim_min * rad,
+        pitch_max: q.fw_p_lim_max * rad,
+        psp_off: q.fw_psp_off * rad,
+        every: q.every.max(1),
+        _pad0: 0,
+        _pad1: 0,
+        _pad2: 0,
+        _pad3: 0,
+    }
 }
 
 impl FwGains {
@@ -516,6 +681,7 @@ impl FwGains {
             fw_gc_gain_min: 0.3,
             imu_gyro_cutoff: 40.0,
             imu_dgyro_cutoff: 20.0,
+            path: FwPathGains::px4_defaults(),
         }
     }
 }
@@ -562,6 +728,7 @@ pub fn fw_params(g: &FwGains, dt: f32, body_to_frd: Quat, world_to_ned: Quat, ac
         _pad0: 0,
         _pad1: 0,
         _pad2: 0,
+        path: fw_path_params(g),
     }
 }
 
