@@ -216,8 +216,103 @@ fn main() {
                 "FAILED: the bar is 1e-5 on the motors, but for what a change of rounding does on the CPU itself".to_string()
             }
         );
-        if !ok {
+        let fw_ok = fixed_wing(&backend).await;
+        if !ok || !fw_ok {
             std::process::exit(1);
         }
     });
+}
+
+/// The fixed wing's kernel against the same functions on the CPU: 1 112 environments (1 001 of
+/// them controlled, by rates and by attitude in turn), 10 steps of drawn states and setpoints.
+async fn fixed_wing(backend: &GpuBackend) -> bool {
+    use nexus_ctrl3d::FwKernels;
+    use nexus_ctrl3d::model::fixed_wing::FwState;
+    use nexus_ctrl3d::model::host::{FwCascade, FwGains, Surface, fw_params, fw_rows};
+    use nexus_ctrl3d::shaders::kernels::FwKernelParams;
+    let kernels = FwKernels::from_backend(backend).expect("the fixed wing's kernel");
+    let mut rng = Rng(1916);
+    let (envs, rounds) = (1112usize, 10usize);
+    // An aeroplane of one motor, an aileron channel, an elevator and a rudder as PX4 is told of
+    // one, its controls in the order aileron, elevator, rudder, throttle, and one more that is
+    // not the controller's; PX4's default gains with gain compression on, a 9 m/s aeroplane's
+    // airspeeds.
+    let surfaces = [Surface { torque: [1.0, 0.0, 0.0] }, Surface { torque: [0.0, 1.0, 0.0] }, Surface { torque: [0.0, 0.0, 1.0] }];
+    let rows = fw_rows(1, &surfaces, &[Some(1), Some(2), Some(3), Some(0)]);
+    let h = core::f32::consts::FRAC_1_SQRT_2;
+    let gains = FwGains { fw_airspd_stall: 5.5, fw_airspd_min: 7.0, fw_airspd_trim: 9.0, fw_airspd_max: 16.0, ..FwGains::px4_defaults() };
+    let mut p = fw_params(&gains, 0.004, Quat::from_xyzw(-h, 0.0, 0.0, h), Quat::from_xyzw(-0.5, -0.5, 0.5, 0.5), rows.len() as u32);
+    p.root = 0;
+    let controls = 5u32;
+    let kp = FwKernelParams { fw: p, batches: envs as u32, controls, _pad0: 0, _pad1: 0 };
+    let rw = BufferUsages::STORAGE | BufferUsages::COPY_DST | BufferUsages::COPY_SRC;
+    let params_buf = backend.init_buffer(&[kp], BufferUsages::UNIFORM | BufferUsages::COPY_DST).unwrap();
+    let mix_buf = backend.init_buffer(&rows, rw).unwrap();
+    let mut poses_buf = backend.init_buffer(&vec![Pose::default(); envs], rw).unwrap();
+    let zero = Velocity { linear: Vec3::ZERO, padding0: 0, angular: Vec3::ZERO, padding1: 0 };
+    let mut vels_buf = backend.init_buffer(&vec![zero; envs], rw).unwrap();
+    let mut sp_buf = backend.init_buffer(&vec![Setpoint::none(); envs], rw).unwrap();
+    let mut states_buf = backend.init_buffer(&vec![FwState::flying(0.3); envs], rw).unwrap();
+    let untouched = -7.0f32;
+    let mut env_buf = backend.init_buffer(&vec![untouched; envs * controls as usize], rw).unwrap();
+    // One in ten has no entry; a position entry is not the fixed wing's and is left alone too.
+    let entries: Vec<u32> = (0..envs).map(|i| if i % 10 == 9 { if i % 20 == 9 { ENTRY_NONE } else { ENTRY_POSITION } } else { [ENTRY_RATES, ENTRY_ATTITUDE][i % 2] }).collect();
+    let mut cpu: Vec<FwCascade> = (0..envs)
+        .map(|_| {
+            let mut c = FwCascade::in_order(p, &rows);
+            c.reset(0.3);
+            c
+        })
+        .collect();
+    let (mut worst, mut worst_state, mut compared, mut exact, mut over) = (0.0f32, 0.0f32, 0usize, 0usize, 0usize);
+    let mut left_alone = true;
+    for _ in 0..rounds {
+        let (mut poses, mut vels, mut sps, mut want) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+        for i in 0..envs {
+            let body = BodyState { rotation: rng.turn(), position: rng.vec(50.0), linvel: rng.vec(20.0), angvel: rng.vec(3.0) };
+            let sp = Setpoint { q: rng.turn(), v: rng.vec(1.0), thrust: rng.next(), yaw: 0.0, entry: entries[i], seq: 1, _pad: 0 };
+            let mut pose = Pose::default();
+            pose.rotation = body.rotation;
+            pose.translation = body.position;
+            poses.push(pose);
+            vels.push(Velocity { linear: body.linvel, padding0: 0, angular: body.angvel, padding1: 0 });
+            sps.push(sp);
+            want.push(cpu[i].step(&body, &sp));
+        }
+        backend.write_buffer(&mut poses_buf, 0, &poses).unwrap();
+        backend.write_buffer(&mut vels_buf, 0, &vels).unwrap();
+        backend.write_buffer(&mut sp_buf, 0, &sps).unwrap();
+        let mut enc = backend.begin_encoding();
+        let mut pass = enc.begin_pass("fixed wing parity", None);
+        kernels.fixed_wing.call(&mut pass, [envs as u32, 1, 1], &params_buf, &poses_buf, &vels_buf, &mix_buf, &sp_buf, &mut states_buf, &mut env_buf).unwrap();
+        drop(pass);
+        backend.submit(enc).unwrap();
+        let got: Vec<f32> = backend.slow_read_vec(&env_buf).await.unwrap();
+        let states: Vec<FwState> = backend.slow_read_vec(&states_buf).await.unwrap();
+        for i in 0..envs {
+            let row = &got[i * controls as usize..(i + 1) * controls as usize];
+            left_alone &= row[4] == untouched;
+            if entries[i] > ENTRY_ATTITUDE {
+                left_alone &= row.iter().all(|x| *x == untouched);
+                continue;
+            }
+            let d = (0..4).map(|k| (row[k] - want[i][k]).abs()).fold(0.0f32, f32::max);
+            worst = worst.max(d);
+            over += (d > 1.0e-5) as usize;
+            exact += (d == 0.0) as usize;
+            compared += 1;
+            let (a, b): (&[f32], &[f32]) = (bytemuck::cast_slice(core::slice::from_ref(&states[i])), bytemuck::cast_slice(core::slice::from_ref(&cpu[i].state)));
+            for (x, y) in a.iter().zip(b) {
+                let d = if x.to_bits() == y.to_bits() { 0.0 } else { (x - y).abs() };
+                worst_state = if d.is_finite() { worst_state.max(d) } else { f32::INFINITY };
+            }
+        }
+    }
+    println!("the fixed wing: {compared} states and setpoints over {rounds} steps of {envs} environments (rates and attitude entries in turn)");
+    println!("  controls: at most {worst:.3e} apart (surfaces of a range of 2, the motor of 1); the same bits in {exact} of {compared}; {over} over 1e-5");
+    println!("  the controller's state: at most {worst_state:.3e} apart");
+    println!("  environments with no entry or a position entry, and the control past the mix: {}", if left_alone { "left alone" } else { "WRITTEN" });
+    let ok = left_alone && over == 0 && worst_state <= 1.0e-4;
+    println!("  {}", if ok { "ok: every row within 1e-5" } else { "FAILED: the bar is 1e-5 on the controls and 1e-4 on the state" });
+    ok
 }

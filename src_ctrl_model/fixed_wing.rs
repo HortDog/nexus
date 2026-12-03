@@ -3,54 +3,54 @@
 //! with `lib/rate_control/rate_control.cpp` and `gain_compression.cpp`).
 //!
 //! Plain functions with their parameters and state as data, as the multicopter's are, and
-//! [`fw_step`], the two stages and allocation a step on. They have a CPU caller
-//! ([`crate::host::FwCascade`]) and no kernel yet, and PX4's height and course control (TECS, its
-//! lateral guidance) are not here: Sighthound's docs/aero/F3.md, 3.8, says how far the fixed wing
+//! [`fw_step`], the two stages and allocation a step on. The kernel (`gpu_ctrl_fixed_wing`) and the
+//! CPU caller ([`crate::host::FwCascade`]) call the same [`fw_step_body`]. PX4's height and course
+//! control (TECS, its lateral guidance) are not here: Sighthound's docs/aero/F3.md, 3.8, says how far the fixed wing
 //! has got.
 
 use crate::attitude::canonical;
 use crate::filters::{alpha_of, alpha_step, lp2, lp2_reset};
-use crate::types::{ENTRY_ATTITUDE, ENTRY_RATES, MAX_MOTORS, Px4State, Setpoint};
+use crate::types::{BodyState, ENTRY_ATTITUDE, ENTRY_RATES, MAX_MOTORS, Px4State, Setpoint};
 use glamx::{Quat, Vec3, Vec4};
 #[allow(unused_imports)]
 use khal_std::num_traits::Float;
 
-/// The fixed-wing laws' parameters, by what PX4's modules make of theirs.
+/// The fixed-wing laws' parameters, by what PX4's modules make of theirs, as the GPU holds them
+/// (each `Vec3` with a float after it; a multiple of 16 bytes).
+#[repr(C)]
 #[derive(Copy, Clone, Debug, PartialEq)]
+#[cfg_attr(not(any(target_arch = "spirv", target_arch = "nvptx64")), derive(bytemuck::Pod, bytemuck::Zeroable))]
 pub struct FwParams {
+    /// The rotation taking a vector in the body's axes as nexus has them to PX4's (x forward, y
+    /// right, z down), and the world's to north, east, down.
+    pub body_to_frd: Quat,
+    pub world_to_ned: Quat,
     /// The attitude stage's gain: 1 / `FW_R_TC`, 1 / `FW_P_TC`, 1.
     pub att_p: Vec3,
     /// Rate limits, rad/s: `FW_R_RMAX`, `FW_P_RMAX_POS`, `FW_P_RMAX_NEG`, `FW_Y_RMAX`.
     pub roll_rate_max: f32,
-    pub pitch_rate_max_pos: f32,
-    pub pitch_rate_max_neg: f32,
-    pub yaw_rate_max: f32,
     /// The rate stage: `FW_RR_P`, `FW_PR_P`, `FW_YR_P`; `_I`; `_D`; `_FF`; the integrator's limits
     /// (`FW_RR_IMAX`, `FW_PR_IMAX`, `FW_YR_IMAX`).
     pub rate_p: Vec3,
+    pub pitch_rate_max_pos: f32,
     pub rate_i: Vec3,
+    pub pitch_rate_max_neg: f32,
     pub rate_d: Vec3,
+    pub yaw_rate_max: f32,
     pub rate_ff: Vec3,
-    pub rate_int_lim: Vec3,
     /// Airspeeds, m/s: `FW_AIRSPD_STALL`, `FW_AIRSPD_MIN`, `FW_AIRSPD_TRIM`, `FW_AIRSPD_MAX`.
     pub airspeed_stall: f32,
+    pub rate_int_lim: Vec3,
     pub airspeed_min: f32,
-    pub airspeed_trim: f32,
-    pub airspeed_max: f32,
-    /// Whether the torque is scaled with airspeed (`FW_ARSP_SCALE_EN`).
-    pub airspeed_scaling: bool,
-    /// The time constant of the low-pass on the airspeed the scaling takes, s.
-    pub airspeed_tc: f32,
     /// The trims (`TRIM_ROLL`, `TRIM_PITCH`, `TRIM_YAW`) and what is added to them at the least and
     /// the most airspeed (`FW_DTRIM_*_VMIN`, `_VMAX`).
     pub trim: Vec3,
+    pub airspeed_trim: f32,
     pub dtrim_vmin: Vec3,
+    pub airspeed_max: f32,
     pub dtrim_vmax: Vec3,
-    /// The roll torque fed forward to the yaw torque (`FW_RLL_TO_YAW_FF`).
-    pub roll_to_yaw_ff: f32,
-    /// Gain compression (`FW_GC_EN`) and its least gain (`FW_GC_GAIN_MIN`).
-    pub gain_compression: bool,
-    pub gain_min: f32,
+    /// The time constant of the low-pass on the airspeed the scaling takes, s.
+    pub airspeed_tc: f32,
     /// The gyro's low-pass and its derivative's, as the multicopter's parameters have them
     /// (`IMU_GYRO_CUTOFF`, `IMU_DGYRO_CUTOFF` at the step's rate), and the step, s.
     pub gyro_b: Vec3,
@@ -58,32 +58,64 @@ pub struct FwParams {
     pub gyro_a2: f32,
     pub dgyro_alpha: f32,
     pub dt: f32,
+    /// The roll torque fed forward to the yaw torque (`FW_RLL_TO_YAW_FF`).
+    pub roll_to_yaw_ff: f32,
+    /// Gain compression's least gain (`FW_GC_GAIN_MIN`).
+    pub gain_min: f32,
+    /// Whether the torque is scaled with airspeed (`FW_ARSP_SCALE_EN`), 0 or 1.
+    pub airspeed_scaling: u32,
+    /// Gain compression (`FW_GC_EN`), 0 or 1.
+    pub gain_compression: u32,
     /// Actuators (the rows of the mix).
     pub actuators: u32,
+    /// The root body's local index in an environment (the kernel's; the host sets it).
+    pub root: u32,
+    pub _pad0: u32,
+    pub _pad1: u32,
+    pub _pad2: u32,
 }
 
-/// The fixed-wing laws' state.
+/// [`FwState::flags`]: the airspeed's low-pass has its first sample; the gyro's has.
+pub const FW_STARTED: u32 = 1;
+pub const FW_GYRO_STARTED: u32 = 2;
+
+/// The fixed-wing laws' state, as the GPU holds it.
+#[repr(C)]
 #[derive(Copy, Clone, Debug, PartialEq)]
+#[cfg_attr(not(any(target_arch = "spirv", target_arch = "nvptx64")), derive(bytemuck::Pod, bytemuck::Zeroable))]
 pub struct FwState {
     pub rate_int: Vec3,
-    /// The airspeed the scaling takes, low-passed; and whether it has a first sample.
+    /// The airspeed the scaling takes, low-passed.
     pub airspeed: f32,
-    pub started: bool,
     /// Gain compression, an axis each: the gain, its high-pass and the last input to it, and the
     /// low-pass of the high-pass's square.
     pub gc_gain: Vec3,
+    /// What the attitude stage last handed the rate stage: a thrust, and (below) a rate setpoint.
+    pub thrust_sp: f32,
     pub gc_hpf: Vec3,
+    /// [`FW_STARTED`], [`FW_GYRO_STARTED`].
+    pub flags: u32,
     pub gc_prev: Vec3,
+    pub _pad0: f32,
     pub gc_lpf: Vec3,
+    pub _pad1: f32,
     /// The gyro's low-pass, the last filtered rate and the angular acceleration's low-pass.
     pub gyro_d1: Vec3,
+    pub _pad2: f32,
     pub gyro_d2: Vec3,
+    pub _pad3: f32,
     pub gyro_prev: Vec3,
+    pub _pad4: f32,
     pub dgyro: Vec3,
-    pub gyro_started: bool,
-    /// What the attitude stage last handed the rate stage: a rate setpoint and a thrust.
+    pub _pad5: f32,
     pub rates_sp: Vec3,
-    pub thrust_sp: f32,
+    pub _pad6: f32,
+}
+
+impl Default for FwState {
+    fn default() -> FwState {
+        FwState::reset()
+    }
 }
 
 impl FwState {
@@ -91,19 +123,33 @@ impl FwState {
         FwState {
             rate_int: Vec3::ZERO,
             airspeed: 0.0,
-            started: false,
             gc_gain: Vec3::ONE,
-            gc_hpf: Vec3::ZERO,
-            gc_prev: Vec3::ZERO,
-            gc_lpf: Vec3::ZERO,
-            gyro_d1: Vec3::ZERO,
-            gyro_d2: Vec3::ZERO,
-            gyro_prev: Vec3::ZERO,
-            dgyro: Vec3::ZERO,
-            gyro_started: false,
-            rates_sp: Vec3::ZERO,
             thrust_sp: 0.0,
+            gc_hpf: Vec3::ZERO,
+            flags: 0,
+            gc_prev: Vec3::ZERO,
+            _pad0: 0.0,
+            gc_lpf: Vec3::ZERO,
+            _pad1: 0.0,
+            gyro_d1: Vec3::ZERO,
+            _pad2: 0.0,
+            gyro_d2: Vec3::ZERO,
+            _pad3: 0.0,
+            gyro_prev: Vec3::ZERO,
+            _pad4: 0.0,
+            dgyro: Vec3::ZERO,
+            _pad5: 0.0,
+            rates_sp: Vec3::ZERO,
+            _pad6: 0.0,
         }
+    }
+
+    /// A controller that has done nothing, flying `thrust` with no rate asked until its first
+    /// setpoint.
+    pub fn flying(thrust: f32) -> FwState {
+        let mut s = FwState::reset();
+        s.thrust_sp = thrust;
+        s
     }
 }
 
@@ -174,14 +220,14 @@ fn gain_compress(gain: &mut f32, hpf: &mut f32, prev: &mut f32, lpf: &mut f32, g
 pub fn fw_rate_stage(p: &FwParams, s: &mut FwState, rate: Vec3, rate_sp: Vec3, accel: Vec3, airspeed: f32, dt: f32) -> Vec3 {
     // The airspeed for the scaling, low-passed.
     let measured = airspeed.max(0.5);
-    if !s.started {
+    if (s.flags & FW_STARTED) == 0 {
         s.airspeed = measured;
-        s.started = true;
+        s.flags |= FW_STARTED;
     } else {
         s.airspeed += alpha_of(dt, p.airspeed_tc) * (measured - s.airspeed);
     }
     let v = s.airspeed;
-    let scaling = if p.airspeed_scaling { p.airspeed_trim / v.max(p.airspeed_stall.max(0.1)) } else { 1.0 };
+    let scaling = if p.airspeed_scaling != 0 { p.airspeed_trim / v.max(p.airspeed_stall.max(0.1)) } else { 1.0 };
 
     // The trims, scheduled over airspeed.
     let mut trim = p.trim * (scaling * scaling);
@@ -217,7 +263,7 @@ pub fn fw_rate_stage(p: &FwParams, s: &mut FwState, rate: Vec3, rate_sp: Vec3, a
     // Scaled by airspeed twice (the surfaces' force goes with its square), through gain
     // compression.
     let mut u = out * (scaling * scaling) * s.gc_gain;
-    if p.gain_compression {
+    if p.gain_compression != 0 {
         let (mut g, mut h, mut pr, mut l) = (s.gc_gain, s.gc_hpf, s.gc_prev, s.gc_lpf);
         gain_compress(&mut g.x, &mut h.x, &mut pr.x, &mut l.x, p.gain_min, u.x, dt);
         gain_compress(&mut g.y, &mut h.y, &mut pr.y, &mut l.y, p.gain_min, u.y, dt);
@@ -260,10 +306,10 @@ pub fn fw_step(p: &FwParams, mix: &[Vec4; MAX_MOTORS], limits: &[Vec4; MAX_MOTOR
     }
     let dt = p.dt;
     let rate;
-    if !s.gyro_started {
+    if (s.flags & FW_GYRO_STARTED) == 0 {
         rate = lp2_reset(p.gyro_b, p.gyro_a1, p.gyro_a2, &mut s.gyro_d1, &mut s.gyro_d2, x.rates);
         s.dgyro = Vec3::ZERO;
-        s.gyro_started = true;
+        s.flags |= FW_GYRO_STARTED;
     } else {
         rate = lp2(p.gyro_b, p.gyro_a1, p.gyro_a2, &mut s.gyro_d1, &mut s.gyro_d2, x.rates);
         s.dgyro = alpha_step(s.dgyro, (rate - s.gyro_prev) * (1.0 / dt), p.dgyro_alpha);
@@ -284,9 +330,27 @@ pub fn fw_step(p: &FwParams, mix: &[Vec4; MAX_MOTORS], limits: &[Vec4; MAX_MOTOR
     out
 }
 
+/// [`fw_step`] for a body as nexus has it: turned to PX4's frames by the parameters' rotations.
+/// What the kernel and the CPU caller both call.
+pub fn fw_step_body(p: &FwParams, mix: &[Vec4; MAX_MOTORS], limits: &[Vec4; MAX_MOTORS], s: &mut FwState, sp: &Setpoint, body: &BodyState) -> [f32; MAX_MOTORS] {
+    let x = Px4State {
+        q: (p.world_to_ned * body.rotation * p.body_to_frd.conjugate()).normalize(),
+        rates: p.body_to_frd * (body.rotation.conjugate() * body.angvel),
+        position: p.world_to_ned * body.position,
+        velocity: p.world_to_ned * body.linvel,
+    };
+    fw_step(p, mix, limits, s, sp, &x)
+}
+
 #[cfg(all(test, not(any(target_arch = "spirv", target_arch = "nvptx64"))))]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_gpu_s_layouts_are_multiples_of_16_bytes() {
+        assert_eq!(core::mem::size_of::<FwParams>(), 240);
+        assert_eq!(core::mem::size_of::<FwState>(), 160);
+    }
 
     /// PX4 v1.18.0's fixed-wing defaults, with a 9 m/s aeroplane's airspeeds.
     fn defaults() -> FwParams {
@@ -306,13 +370,13 @@ mod tests {
             airspeed_min: 7.0,
             airspeed_trim: 9.0,
             airspeed_max: 16.0,
-            airspeed_scaling: true,
+            airspeed_scaling: 1,
             airspeed_tc: 0.0,
             trim: Vec3::ZERO,
             dtrim_vmin: Vec3::ZERO,
             dtrim_vmax: Vec3::ZERO,
             roll_to_yaw_ff: 0.0,
-            gain_compression: false,
+            gain_compression: 0,
             gain_min: 0.3,
             gyro_b: Vec3::new(1.0, 0.0, 0.0),
             gyro_a1: 0.0,
@@ -320,6 +384,12 @@ mod tests {
             dgyro_alpha: 1.0,
             dt: 0.004,
             actuators: 4,
+            body_to_frd: Quat::IDENTITY,
+            world_to_ned: Quat::IDENTITY,
+            root: 0,
+            _pad0: 0,
+            _pad1: 0,
+            _pad2: 0,
         }
     }
 
@@ -460,7 +530,7 @@ mod tests {
     #[test]
     fn gain_compression_brings_a_ringing_torque_down_and_lets_a_steady_one_be() {
         let mut p = defaults();
-        p.gain_compression = true;
+        p.gain_compression = 1;
         p.rate_ff = Vec3::ZERO;
         // A rate error that rings at 20 Hz with an amplitude of 5 rad/s (a torque of 0.25): after
         // 2 s the gain is well under 1. A steady error leaves it at 1.

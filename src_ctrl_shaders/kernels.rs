@@ -1,4 +1,4 @@
-//! The cascade's kernel.
+//! The cascades' kernels: the multicopter's, and the fixed wing's attitude and rate stages.
 
 use glamx::Vec4;
 use khal_std::glamx::UVec3;
@@ -71,6 +71,73 @@ pub fn gpu_ctrl_cascade(
     let mut i = 0;
     while i < p.motors as usize && i < MAX_MOTORS && (i as u32) < params.controls {
         env.write(row + i, motors[i]);
+        i += 1;
+    }
+}
+
+/// The fixed wing's kernel's numbers.
+#[repr(C)]
+#[derive(Copy, Clone, Debug, PartialEq)]
+#[cfg_attr(not(target_arch_is_gpu), derive(bytemuck::Pod, bytemuck::Zeroable))]
+pub struct FwKernelParams {
+    pub fw: nexus_ctrl_model3d::fixed_wing::FwParams,
+    /// Batches (environments).
+    pub batches: u32,
+    /// Controls an environment, as [`CtrlKernelParams::controls`]: row `i` of the mix is control
+    /// `i`'s.
+    pub controls: u32,
+    pub _pad0: u32,
+    pub _pad1: u32,
+}
+
+/// Each environment's controls for this step from its root body's state now and its setpoint, by
+/// PX4's fixed-wing attitude and rate stages: one thread an environment. `mixes` has a row a
+/// control (its `mix` the actuator's row, its `effect` the actuator's limits). An environment
+/// whose setpoint's entry is neither rates nor attitude is left alone.
+#[cfg(any(feature = "entry-points", not(target_arch = "spirv")))]
+#[spirv_bindgen]
+#[spirv(compute(threads(64)))]
+pub fn gpu_ctrl_fixed_wing(
+    #[spirv(global_invocation_id)] invocation_id: UVec3,
+    #[spirv(uniform, descriptor_set = 0, binding = 0)] params: &FwKernelParams,
+    #[spirv(storage_buffer, descriptor_set = 0, binding = 1)] poses: &[nexus_rbd_shaders3d::Pose],
+    #[spirv(storage_buffer, descriptor_set = 0, binding = 2)] vels: &[nexus_rbd_shaders3d::dynamics::Velocity],
+    #[spirv(storage_buffer, descriptor_set = 0, binding = 3)] mixes: &[MotorMix],
+    #[spirv(storage_buffer, descriptor_set = 0, binding = 4)] setpoints: &[Setpoint],
+    #[spirv(storage_buffer, descriptor_set = 0, binding = 5)] states: &mut [nexus_ctrl_model3d::fixed_wing::FwState],
+    #[spirv(storage_buffer, descriptor_set = 0, binding = 6)] env: &mut [f32],
+) {
+    let batch = invocation_id.x;
+    let nb = params.batches;
+    if batch >= nb {
+        return;
+    }
+    let b = batch as usize;
+    let sp = setpoints.read(b);
+    if sp.entry > nexus_ctrl_model3d::types::ENTRY_ATTITUDE {
+        return;
+    }
+    let p = params.fw;
+    let g = (p.root * nb + batch) as usize;
+    let pose = poses.read(g);
+    let v = vels.read(g);
+    let body = BodyState { rotation: pose.rotation, position: pose.translation, linvel: v.linear, angvel: v.angular };
+    let mut mix = [Vec4::ZERO; MAX_MOTORS];
+    let mut limits = [Vec4::ZERO; MAX_MOTORS];
+    let mut i = 0;
+    while i < p.actuators as usize && i < MAX_MOTORS {
+        let m = mixes.read(i);
+        mix[i] = m.mix;
+        limits[i] = m.effect;
+        i += 1;
+    }
+    let mut state = states.read(b);
+    let out = nexus_ctrl_model3d::fixed_wing::fw_step_body(&p, &mix, &limits, &mut state, &sp, &body);
+    states.write(b, state);
+    let row = (batch * params.controls) as usize;
+    let mut i = 0;
+    while i < p.actuators as usize && i < MAX_MOTORS && (i as u32) < params.controls {
+        env.write(row + i, out[i]);
         i += 1;
     }
 }

@@ -471,10 +471,59 @@ pub struct FwGains {
     pub imu_dgyro_cutoff: f32,
 }
 
+impl FwGains {
+    /// PX4 v1.18.0's fixed-wing defaults (`fw_att_control_params.yaml`, `fw_rate_control_params.yaml`,
+    /// the airspeeds' from `fw_performance_model`): a 15 m/s aeroplane's airspeeds.
+    pub fn px4_defaults() -> FwGains {
+        FwGains {
+            fw_r_tc: 0.4,
+            fw_p_tc: 0.4,
+            fw_r_rmax: 70.0,
+            fw_p_rmax_pos: 60.0,
+            fw_p_rmax_neg: 60.0,
+            fw_y_rmax: 50.0,
+            fw_rr_p: 0.05,
+            fw_rr_i: 0.1,
+            fw_rr_d: 0.0,
+            fw_rr_ff: 0.5,
+            fw_rr_imax: 0.2,
+            fw_pr_p: 0.08,
+            fw_pr_i: 0.1,
+            fw_pr_d: 0.0,
+            fw_pr_ff: 0.5,
+            fw_pr_imax: 0.4,
+            fw_yr_p: 0.05,
+            fw_yr_i: 0.1,
+            fw_yr_d: 0.0,
+            fw_yr_ff: 0.3,
+            fw_yr_imax: 0.2,
+            fw_airspd_stall: 7.0,
+            fw_airspd_min: 10.0,
+            fw_airspd_trim: 15.0,
+            fw_airspd_max: 20.0,
+            fw_arsp_scale_en: true,
+            trim_roll: 0.0,
+            trim_pitch: 0.0,
+            trim_yaw: 0.0,
+            fw_dtrim_r_vmin: 0.0,
+            fw_dtrim_p_vmin: 0.0,
+            fw_dtrim_y_vmin: 0.0,
+            fw_dtrim_r_vmax: 0.0,
+            fw_dtrim_p_vmax: 0.0,
+            fw_dtrim_y_vmax: 0.0,
+            fw_rll_to_yaw_ff: 0.0,
+            fw_gc_en: true,
+            fw_gc_gain_min: 0.3,
+            imu_gyro_cutoff: 40.0,
+            imu_dgyro_cutoff: 20.0,
+        }
+    }
+}
+
 /// The fixed-wing laws' parameters for a step of `dt` seconds from PX4's values
 /// (`FixedwingAttitudeControl::parameters_update`, `FixedwingRateControl::parameters_update`,
 /// `VehicleAngularVelocity::ResetFilters`).
-pub fn fw_params(g: &FwGains, dt: f32, actuators: u32) -> crate::fixed_wing::FwParams {
+pub fn fw_params(g: &FwGains, dt: f32, body_to_frd: Quat, world_to_ned: Quat, actuators: u32) -> crate::fixed_wing::FwParams {
     let rad = core::f32::consts::PI / 180.0;
     let (gyro_b, gyro_a1, gyro_a2) = lp2_coefficients(1.0 / dt, g.imu_gyro_cutoff);
     crate::fixed_wing::FwParams {
@@ -492,14 +541,14 @@ pub fn fw_params(g: &FwGains, dt: f32, actuators: u32) -> crate::fixed_wing::FwP
         airspeed_min: g.fw_airspd_min,
         airspeed_trim: g.fw_airspd_trim,
         airspeed_max: g.fw_airspd_max,
-        airspeed_scaling: g.fw_arsp_scale_en,
+        airspeed_scaling: g.fw_arsp_scale_en as u32,
         // `_kAirspeedFilterTimeConstant` (`FixedwingRateControl.hpp:141`).
         airspeed_tc: 1.0,
         trim: Vec3::new(g.trim_roll, g.trim_pitch, g.trim_yaw),
         dtrim_vmin: Vec3::new(g.fw_dtrim_r_vmin, g.fw_dtrim_p_vmin, g.fw_dtrim_y_vmin),
         dtrim_vmax: Vec3::new(g.fw_dtrim_r_vmax, g.fw_dtrim_p_vmax, g.fw_dtrim_y_vmax),
         roll_to_yaw_ff: g.fw_rll_to_yaw_ff,
-        gain_compression: g.fw_gc_en,
+        gain_compression: g.fw_gc_en as u32,
         gain_min: g.fw_gc_gain_min,
         gyro_b,
         gyro_a1,
@@ -507,6 +556,12 @@ pub fn fw_params(g: &FwGains, dt: f32, actuators: u32) -> crate::fixed_wing::FwP
         dgyro_alpha: if g.imu_dgyro_cutoff > 0.0 { alpha_coefficient(1.0 / dt, g.imu_dgyro_cutoff).unwrap_or(1.0) } else { 1.0 },
         dt,
         actuators,
+        body_to_frd,
+        world_to_ned,
+        root: 0,
+        _pad0: 0,
+        _pad1: 0,
+        _pad2: 0,
     }
 }
 
@@ -551,42 +606,53 @@ pub fn fw_mixer(motors: usize, surfaces: &[Surface]) -> ([Vec4; MAX_MOTORS], [Ve
     (rows, limits)
 }
 
-/// The fixed wing's attitude and rate stages and allocation for one vehicle on the CPU
-/// ([`crate::fixed_wing::fw_step`]). Its commands are PX4's actuators', the motors first and then
-/// the surfaces.
+/// The fixed wing's mix as the kernel's buffer has it, a row a control of the vehicle: `outputs[k]`
+/// is which of PX4's actuators (the motors, then the surfaces) control `k` is, or none (its row is
+/// nothing and its command 0). A row's `mix` is the actuator's row of the mix and its `effect` its
+/// limits (least in x, most in y).
+pub fn fw_rows(motors: usize, surfaces: &[Surface], outputs: &[Option<usize>]) -> Vec<crate::types::MotorMix> {
+    let (mix, limits) = fw_mixer(motors, surfaces);
+    outputs.iter().map(|o| o.filter(|a| *a < motors + surfaces.len()).map_or(crate::types::MotorMix { mix: Vec4::ZERO, effect: Vec4::ZERO }, |a| crate::types::MotorMix { mix: mix[a], effect: limits[a] })).collect()
+}
+
+/// The fixed wing's attitude and rate stages and allocation for one vehicle on the CPU: the same
+/// [`crate::fixed_wing::fw_step_body`] the kernel calls. Its commands are PX4's actuators', the
+/// motors first and then the surfaces ([`FwCascade::in_order`]: the vehicle's controls').
 #[derive(Clone, Debug)]
 pub struct FwCascade {
     pub params: crate::fixed_wing::FwParams,
     pub mix: [Vec4; MAX_MOTORS],
     pub limits: [Vec4; MAX_MOTORS],
     pub state: crate::fixed_wing::FwState,
-    pub body_to_frd: Quat,
-    pub world_to_ned: Quat,
 }
 
 impl FwCascade {
     pub fn new(gains: &FwGains, dt: f32, motors: usize, surfaces: &[Surface], body_to_frd: Quat, world_to_ned: Quat) -> FwCascade {
         let (mix, limits) = fw_mixer(motors, surfaces);
-        FwCascade { params: fw_params(gains, dt, (motors + surfaces.len()) as u32), mix, limits, state: crate::fixed_wing::FwState::reset(), body_to_frd, world_to_ned }
+        FwCascade { params: fw_params(gains, dt, body_to_frd, world_to_ned, (motors + surfaces.len()) as u32), mix, limits, state: crate::fixed_wing::FwState::reset() }
+    }
+
+    /// The same cascade with its rows in the order of the vehicle's controls, as the kernel has
+    /// them ([`fw_rows`]): its commands are then the controls'.
+    pub fn in_order(params: crate::fixed_wing::FwParams, rows: &[crate::types::MotorMix]) -> FwCascade {
+        let mut mix = [Vec4::ZERO; MAX_MOTORS];
+        let mut limits = [Vec4::ZERO; MAX_MOTORS];
+        for (i, r) in rows.iter().enumerate().take(MAX_MOTORS) {
+            mix[i] = r.mix;
+            limits[i] = r.effect;
+        }
+        FwCascade { params: crate::fixed_wing::FwParams { actuators: rows.len().min(MAX_MOTORS) as u32, ..params }, mix, limits, state: crate::fixed_wing::FwState::reset() }
     }
 
     /// The controller back to having done nothing, flying `thrust` with no rate asked until its
     /// first setpoint.
     pub fn reset(&mut self, thrust: f32) {
-        self.state = crate::fixed_wing::FwState::reset();
-        self.state.thrust_sp = thrust;
+        self.state = crate::fixed_wing::FwState::flying(thrust);
     }
 
     /// A step: each actuator's command for `body` and `sp`.
     pub fn step(&mut self, body: &BodyState, sp: &Setpoint) -> [f32; MAX_MOTORS] {
-        let q = (self.world_to_ned * body.rotation * self.body_to_frd.conjugate()).normalize();
-        let x = crate::types::Px4State {
-            q,
-            rates: self.body_to_frd * (body.rotation.conjugate() * body.angvel),
-            position: self.world_to_ned * body.position,
-            velocity: self.world_to_ned * body.linvel,
-        };
-        crate::fixed_wing::fw_step(&self.params, &self.mix, &self.limits, &mut self.state, sp, &x)
+        crate::fixed_wing::fw_step_body(&self.params, &self.mix, &self.limits, &mut self.state, sp, body)
     }
 }
 
