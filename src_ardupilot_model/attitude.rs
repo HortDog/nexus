@@ -55,7 +55,10 @@ pub struct AttParams {
     pub rate_ff_enabled: u32,
     pub use_sqrt_controller: u32,
     pub angle_boost: u32,
-    pub _pad0: u32,
+    /// The most yaw rate asked while a heading is flown to, rad/s (`get_slew_yaw_max_rads`,
+    /// `AC_AttitudeControl.cpp:211`: `ATC_RATE_WPY_MAX`, and no more than `ATC_RATE_Y_MAX` if that
+    /// is set).
+    pub slew_yaw_max: f32,
     /// The time constant of the lean allowed for the height's sake, s (`ATC_ANG_LIM_TC`); the
     /// throttle's mix at its least and its most (`ATC_THR_MIX_MIN`, `ATC_THR_MIX_MAX`); and the
     /// yaw rate controller's P (`ATC_RAT_YAW_P`), which the most heading error is from.
@@ -229,6 +232,56 @@ pub fn input_rate_bf(p: &AttParams, s: &mut AttState, rates: Vec3, attitude_body
     attitude_controller_run_quat(p, s, attitude_body, gyro, dt);
 }
 
+/// A rotation's roll, pitch and yaw (`QuaternionT::to_euler`, `quaternion.cpp:587` to `:604`).
+pub fn to_euler(q: Quat) -> Vec3 {
+    Vec3::new(
+        (2.0 * (q.w * q.x + q.y * q.z)).atan2(1.0 - 2.0 * (q.x * q.x + q.y * q.y)),
+        (2.0 * (q.w * q.y - q.z * q.x)).clamp(-1.0, 1.0).asin(),
+        (2.0 * (q.w * q.z + q.x * q.y)).atan2(1.0 - 2.0 * (q.y * q.y + q.z * q.z)),
+    )
+}
+
+/// The attitude whose thrust is along `thrust_vector` (north, east, down; up is -z) at a heading
+/// (`attitude_from_thrust_vector`, `AC_AttitudeControl.cpp:947`): the lean that takes up to the
+/// vector, after the turn to the heading.
+pub fn attitude_from_thrust_vector(thrust_vector: Vec3, heading: f32) -> Quat {
+    let up = Vec3::new(0.0, 0.0, -1.0);
+    let thrust = if is_zero(thrust_vector.length_squared()) { up } else { thrust_vector * (1.0 / thrust_vector.length()) };
+    let mut cross = up.cross(thrust);
+    let angle = up.dot(thrust).clamp(-1.0, 1.0).acos();
+    let length = cross.length();
+    if is_zero(length) || is_zero(angle) {
+        cross = up;
+    } else {
+        cross *= 1.0 / length;
+    }
+    from_axis_angle(cross, angle) * from_axis_angle(Vec3::new(0.0, 0.0, 1.0), heading)
+}
+
+/// A thrust direction and a heading asked, with a heading rate along it:
+/// `AC_AttitudeControl::input_thrust_vector_heading_rad` (`:890`), GUIDED's for a place flown
+/// (the position controller's thrust vector, and the heading the setpoint gives). The target's
+/// rate is shaped toward closing its error from that attitude, the lean first and the heading
+/// after ([`thrust_vector_rotation_angles`]): roll and pitch by `input_tc`, the yaw by `rate_y_tc`
+/// and no faster than `slew_yaw_max`; then [`attitude_controller_run_quat`].
+pub fn input_thrust_vector_heading(p: &AttParams, s: &mut AttState, thrust_vector: Vec3, heading: f32, heading_rate: f32, attitude_body: Quat, gyro: Vec3, dt: f32) {
+    update_attitude_target(s, dt);
+    let desired = attitude_from_thrust_vector(thrust_vector, heading);
+    if p.rate_ff_enabled != 0 {
+        let (_, e, _, _) = thrust_vector_rotation_angles(desired, s.attitude_target);
+        let (vx, ax) = attitude_command_model(e.x, 0.0, s.ang_vel_target.x, s.ang_accel_target.x, p.ang_vel_max.x, p.accel_max.x, p.input_tc, dt);
+        let (vy, ay) = attitude_command_model(e.y, 0.0, s.ang_vel_target.y, s.ang_accel_target.y, p.ang_vel_max.y, p.accel_max.y, p.input_tc, dt);
+        let (vz, az) = attitude_command_model(e.z, heading_rate, s.ang_vel_target.z, s.ang_accel_target.z, p.slew_yaw_max, p.accel_max.z, p.rate_y_tc, dt);
+        s.ang_vel_target = Vec3::new(vx, vy, vz);
+        s.ang_accel_target = Vec3::new(ax, ay, az);
+    } else {
+        s.attitude_target = desired;
+        s.ang_vel_target = Vec3::ZERO;
+        s.ang_accel_target = Vec3::ZERO;
+    }
+    attitude_controller_run_quat(p, s, attitude_body, gyro, dt);
+}
+
 /// The two rotations that take the vehicle to the target, the thrust's first and then the
 /// heading's (`thrust_vector_rotation_angles`, `:1056`): the first as a quaternion, the error as a
 /// vector (the thrust's in x and y, the heading's in z), the vehicle's lean and the angle between
@@ -353,7 +406,7 @@ pub fn update_throttle_rpy_mix(s: &mut AttState, m: &MotorState, throttle_hover:
 }
 
 #[cfg(all(test, not(any(target_arch = "spirv", target_arch = "nvptx64"))))]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
     /// ArduCopter's defaults (`ATC_ANG_*_P` 4.5, `ATC_ACC_R_MAX` and `_P_` 1 100 degrees/s^2,
@@ -369,7 +422,7 @@ mod tests {
             rate_ff_enabled: 1,
             use_sqrt_controller: 1,
             angle_boost: 1,
-            _pad0: 0,
+            slew_yaw_max: 60.0f32.to_radians(),
             angle_limit_tc: 1.0,
             thr_mix_min: 0.1,
             thr_mix_max: 0.5,
@@ -448,6 +501,36 @@ mod tests {
         attitude_controller_run_quat(&p, &mut s, Quat::IDENTITY, Vec3::ZERO, 0.0025);
         let target = to_rotation_vector(s.attitude_target);
         assert!((target.z - 45.0f32.to_radians()).abs() < 1e-5, "{target:?}");
+    }
+
+    #[test]
+    fn a_thrust_vector_and_a_heading_are_an_attitude_and_it_is_flown_to() {
+        // Thrust straight up at a heading of 90 degrees: a quarter turn of yaw and no lean.
+        let q = attitude_from_thrust_vector(Vec3::new(0.0, 0.0, -9.80665), core::f32::consts::FRAC_PI_2);
+        let e = to_euler(q);
+        assert!(e.x.abs() < 1e-6 && e.y.abs() < 1e-6 && (e.z - core::f32::consts::FRAC_PI_2).abs() < 1e-6, "{e:?}");
+        // An acceleration of 1 m/s^2 north asked at a heading of north: the nose down by
+        // atan(1 / 9.80665) = 5.82 degrees, no roll.
+        let e = to_euler(attitude_from_thrust_vector(Vec3::new(1.0, 0.0, -9.80665), 0.0));
+        assert!((e.y + (1.0f32 / 9.80665).atan()).abs() < 1e-6 && e.x.abs() < 1e-6 && e.z.abs() < 1e-6, "{e:?}");
+        // And east at a heading of north: a roll to the right by the same.
+        let e = to_euler(attitude_from_thrust_vector(Vec3::new(0.0, 1.0, -9.80665), 0.0));
+        assert!((e.x - (1.0f32 / 9.80665).atan()).abs() < 1e-6 && e.y.abs() < 1e-6, "{e:?}");
+
+        // A quarter turn asked, the vehicle following its target: the target's yaw rate comes to
+        // the slew limit, 60 degrees a second, and no more; 4 s on it is at the heading, at rest.
+        let p = defaults();
+        let mut s = AttState::holding(Quat::IDENTITY, 0.25);
+        let up = Vec3::new(0.0, 0.0, -9.80665);
+        let mut fastest = 0.0f32;
+        for _ in 0..1600 {
+            let body = s.attitude_target;
+            input_thrust_vector_heading(&p, &mut s, up, core::f32::consts::FRAC_PI_2, 0.0, body, Vec3::ZERO, 0.0025);
+            fastest = fastest.max(s.ang_vel_target.z);
+        }
+        assert!((fastest - 60.0f32.to_radians()).abs() < 1e-3, "{fastest}");
+        let e = to_euler(s.attitude_target);
+        assert!((e.z - core::f32::consts::FRAC_PI_2).abs() < 1e-3 && s.ang_vel_target.z.abs() < 5e-3 && e.x.abs() < 1e-5, "{e:?} {:?}", s.ang_vel_target);
     }
 
     #[test]

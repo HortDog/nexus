@@ -38,8 +38,9 @@ pub mod filters;
 pub mod host;
 pub mod motors;
 pub mod pid;
+pub mod position;
 
-pub use cascade::{ApParams, ApState, step, step_body};
+pub use cascade::{ApParams, ApState, Vehicle, step, step_body, vehicle};
 
 /// The most motors a vehicle has.
 pub const MAX_MOTORS: usize = 8;

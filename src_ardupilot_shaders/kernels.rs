@@ -5,7 +5,7 @@ use khal_std::glamx::UVec3;
 use khal_std::index::MaybeIndexUnchecked;
 use khal_std::macros::{spirv, spirv_bindgen};
 use nexus_ardupilot_model3d::{ApParams, ApState, MAX_MOTORS};
-use nexus_ctrl_model3d::types::{ENTRY_ATTITUDE, Setpoint};
+use nexus_ctrl_model3d::types::{ENTRY_POSITION, Setpoint};
 
 /// The kernel's numbers: the cascade's parameters, and where things are in the buffers.
 #[repr(C)]
@@ -26,8 +26,10 @@ pub struct ApKernelParams {
 /// Each environment's motor commands for this step, from its root body's state now and its
 /// setpoint: one thread an environment. `mixes` has a row a motor (its roll, pitch, yaw and
 /// throttle factors) in the order of ArduPilot's outputs, and `outputs` the control each drives.
-/// An environment whose setpoint is not of rates or of an attitude is left alone (its controls are
-/// the host's). Only this thread touches its environment's state and controls.
+/// An environment whose setpoint is not of rates, of an attitude or of a place is left alone (its
+/// controls are the host's), and its controller is not run: when it is next flown its sensors'
+/// filters start again from the sample they have then. Only this thread touches its environment's
+/// state and controls.
 #[cfg(any(feature = "entry-points", not(target_arch = "spirv")))]
 #[spirv_bindgen]
 #[spirv(compute(threads(64)))]
@@ -49,7 +51,12 @@ pub fn gpu_ardupilot_cascade(
     }
     let b = batch as usize;
     let sp = setpoints.read(b);
-    if sp.entry > ENTRY_ATTITUDE {
+    if sp.entry > ENTRY_POSITION {
+        let mut state = states.read(b);
+        if state.started != 0.0 {
+            state.started = 0.0;
+            states.write(b, state);
+        }
         return;
     }
     let p = params.ap;
@@ -65,7 +72,7 @@ pub fn gpu_ardupilot_cascade(
         i += 1;
     }
     let mut state = states.read(b);
-    let motors = nexus_ardupilot_model3d::step_body(&p, &mix, &mut state, &sp, pose.rotation, pose.translation, v.angular);
+    let motors = nexus_ardupilot_model3d::step_body(&p, &mix, &mut state, &sp, pose.rotation, pose.translation, v.linear, v.angular);
     states.write(b, state);
     let row = (batch * params.controls) as usize;
     let mut i = 0;

@@ -281,7 +281,7 @@ fn main() -> Result<(), String> {
         rate_ff_enabled: get("ATC_RATE_FF_ENAB")? as u32,
         use_sqrt_controller: 1,
         angle_boost: get("ATC_ANGLE_BOOST")? as u32,
-        _pad0: 0,
+        slew_yaw_max: (get("ATC_RATE_WPY_MAX")? as f32).to_radians(),
         angle_limit_tc: get("ATC_ANG_LIM_TC")? as f32,
         thr_mix_min: get("ATC_THR_MIX_MIN")? as f32,
         thr_mix_max: get("ATC_THR_MIX_MAX")? as f32,

@@ -1,8 +1,8 @@
 //! ArduCopter's cascade's kernel on a backend against the same functions on the CPU ("one
-//! controller formula"): 1 112 environments (1 001 of them controlled, by rates and by attitude in
-//! turn), each with its own run of setpoints and body states drawn from seed 1916, stepped 10 times
-//! (10 010 states and setpoints), the kernel's motor commands and controller state beside
-//! `nexus_ardupilot_model3d::host::Cascade`'s for the same inputs.
+//! controller formula"): 1 112 environments (1 001 of them controlled, by rates, by attitude and
+//! by a place in turn), each with its own run of setpoints and body states drawn from seed 1916,
+//! stepped 10 times (10 010 states and setpoints), the kernel's motor commands and controller state
+//! beside `nexus_ardupilot_model3d::host::Cascade`'s for the same inputs.
 //!
 //! A motor command is a whole pulse, one of a thousand steps. On the CPU backend every command
 //! and every word of the state is the CPU caller's bits. On a GPU the sines, arc-cosines and
@@ -25,7 +25,7 @@ use nexus_ardupilot3d::ApKernels;
 use nexus_ardupilot3d::model::host::{Cascade, Sensor, params};
 use nexus_ardupilot3d::model::{ApState, MAX_MOTORS};
 use nexus_ardupilot3d::shaders::kernels::ApKernelParams;
-use nexus_ctrl_model3d::{BodyState, ENTRY_ATTITUDE, ENTRY_NONE, ENTRY_RATES, Setpoint};
+use nexus_ctrl_model3d::{BodyState, ENTRY_ATTITUDE, ENTRY_NONE, ENTRY_POSITION, ENTRY_RATES, Setpoint};
 use nexus3d::rbd::math::Pose;
 use nexus3d::rbd::shaders::dynamics::Velocity;
 
@@ -103,6 +103,18 @@ fn defaults(name: &str) -> Result<f32, String> {
     table.extend(pid("RLL", 0.135, 0.135, 0.0036, 0.0));
     table.extend(pid("PIT", 0.135, 0.135, 0.0036, 0.0));
     table.extend(pid("YAW", 0.3, 0.02, 0.0, 2.5));
+    // The position controller's, the path's limits and the accelerometer's.
+    let position: [(&str, f32); 46] = [
+        ("PSC_NE_POS_P", 1.0), ("PSC_D_POS_P", 1.0), ("PSC_NE_VEL_P", 2.0), ("PSC_NE_VEL_I", 1.0), ("PSC_NE_VEL_D", 0.25), ("PSC_NE_VEL_FF", 0.0),
+        ("PSC_NE_VEL_IMAX", 10.0), ("PSC_NE_VEL_FLTE", 5.0), ("PSC_NE_VEL_FLTD", 5.0), ("PSC_D_VEL_P", 5.0), ("PSC_D_VEL_I", 0.0), ("PSC_D_VEL_D", 0.0),
+        ("PSC_D_VEL_FF", 0.0), ("PSC_D_VEL_IMAX", 10.0), ("PSC_D_VEL_FLTE", 5.0), ("PSC_D_VEL_FLTD", 5.0), ("PSC_D_ACC_P", 0.05), ("PSC_D_ACC_I", 0.1),
+        ("PSC_D_ACC_D", 0.0), ("PSC_D_ACC_FF", 0.0), ("PSC_D_ACC_D_FF", 0.0), ("PSC_D_ACC_IMAX", 0.8), ("PSC_D_ACC_FLTT", 0.0), ("PSC_D_ACC_FLTE", 20.0),
+        ("PSC_D_ACC_FLTD", 0.0), ("PSC_D_ACC_PDMX", 0.0), ("PSC_D_ACC_SMAX", 0.0), ("PSC_D_ACC_NTF", 0.0), ("PSC_D_ACC_NEF", 0.0), ("PSC_NE_JERK", 5.0),
+        ("PSC_D_JERK", 5.0), ("PSC_ANGLE_MAX", 0.0), ("ATC_ANGLE_MAX", 30.0), ("ATC_RATE_WPY_MAX", 60.0), ("WP_SPD", 10.0), ("WP_SPD_UP", 2.5),
+        ("WP_SPD_DN", 1.5), ("WP_ACC", 2.5), ("WP_ACC_Z", 1.0), ("INS_ACCEL_FILTER", 50.0), ("INS_ACCOFFS_X", 0.001), ("INS_ACCOFFS_Y", 0.001),
+        ("INS_ACCOFFS_Z", 0.001), ("INS_ACCSCAL_X", 1.001), ("INS_ACCSCAL_Y", 1.001), ("INS_ACCSCAL_Z", 1.001),
+    ];
+    table.extend(position.iter().map(|(k, v)| (k.to_string(), *v)));
     table.iter().find(|(n, _)| n == name).map(|(_, v)| *v).ok_or_else(|| format!("no parameter {name}"))
 }
 
@@ -117,7 +129,7 @@ fn main() {
         // east, y up, z south), 440 m above the sea, ArduPilot's sensor as a simulator at 400 Hz
         // that arms it late leaves it.
         let h = core::f32::consts::FRAC_1_SQRT_2;
-        let (p, mix) = params(&defaults, Quat::from_xyzw(-h, 0.0, 0.0, h), Quat::from_xyzw(-0.5, -0.5, 0.5, 0.5), 440.0, Sensor::sim_400_armed_late()).expect("the parameters");
+        let (p, mix) = params(&defaults, Quat::from_xyzw(-h, 0.0, 0.0, h), Quat::from_xyzw(-0.5, -0.5, 0.5, 0.5), 440.0, 9.81, Sensor::sim_400_armed_late()).expect("the parameters");
         // ArduPilot's motors (front right, back left, front left, back right) to a vehicle's
         // controls in another order, and a fifth control that is not the cascade's.
         let outputs = [0u32, 2, 1, 3];
@@ -138,18 +150,36 @@ fn main() {
         let mut env_buf = backend.init_buffer(&vec![untouched; envs * controls as usize], rw).unwrap();
 
         // Each environment keeps one entry point; one in ten has none.
-        let entries: Vec<u32> = (0..envs).map(|i| if i % 10 == 9 { ENTRY_NONE } else { [ENTRY_RATES, ENTRY_ATTITUDE][i % 2] }).collect();
+        let entries: Vec<u32> = (0..envs).map(|i| if i % 10 == 9 { ENTRY_NONE } else { [ENTRY_RATES, ENTRY_ATTITUDE, ENTRY_POSITION][i % 3] }).collect();
+        // An environment flying to a place moves as a vehicle does: its velocity near the last.
+        let mut drift: Vec<Vec3> = (0..envs).map(|_| rng.vec(2.0)).collect();
         let mut cpu: Vec<Cascade> = (0..envs).map(|_| Cascade::new(p, mix)).collect();
         let (mut worst_motor, mut worst_state, mut compared, mut exact, mut over_a_pulse, mut pulses) = (0.0f32, 0.0f32, 0usize, 0usize, 0usize, 0usize);
-        let mut by_entry = [(0.0f32, 0usize, 0usize); 2];
-        let mut by_word = [0.0f32; 64];
+        let mut by_entry = [(0.0f32, 0usize, 0usize); 3];
+        let mut by_word = vec![0.0f32; core::mem::size_of::<ApState>() / 4];
         let mut left_alone = true;
         for _ in 0..rounds {
             let (mut poses, mut vels, mut sps, mut want) = (Vec::with_capacity(envs), Vec::with_capacity(envs), Vec::with_capacity(envs), Vec::with_capacity(envs));
             for i in 0..envs {
-                // Any attitude, upside down among them; rates to 6 rad/s; within 50 m.
-                let body = BodyState { rotation: rng.turn(), position: rng.vec(50.0), linvel: rng.vec(20.0), angvel: rng.vec(6.0) };
-                let sp = Setpoint { q: rng.turn(), v: rng.vec(4.0), thrust: rng.next(), yaw: 0.0, entry: entries[i], seq: 1, _pad: 0 };
+                // Any attitude, upside down among them; rates to 6 rad/s; within 50 m. Flying to a
+                // place: leaning up to a half radian an axis, its velocity within 2 cm/s of the
+                // last step's (an acceleration to 8 m/s^2 an axis), the place asked within 4 m of
+                // it at any heading.
+                let to_a_place = entries[i] == ENTRY_POSITION;
+                let position = rng.vec(50.0);
+                if to_a_place {
+                    drift[i] += rng.vec(0.02);
+                }
+                let lean = rng.vec(0.5);
+                let body = BodyState {
+                    rotation: if to_a_place { Quat::from_scaled_axis(lean) } else { rng.turn() },
+                    position,
+                    linvel: if to_a_place { drift[i] } else { rng.vec(20.0) },
+                    angvel: if to_a_place { rng.vec(1.0) } else { rng.vec(6.0) },
+                };
+                // A place is asked in north, east, down: the world's turned.
+                let place = p.world_to_ned * (position + rng.vec(4.0));
+                let sp = Setpoint { q: rng.turn(), v: if to_a_place { place } else { rng.vec(4.0) }, thrust: rng.next(), yaw: rng.range(-3.0, 3.0), entry: entries[i], seq: 1, _pad: 0 };
                 let mut pose = Pose::default();
                 pose.rotation = body.rotation;
                 pose.translation = body.position;
@@ -202,10 +232,10 @@ fn main() {
                 exact += same as usize;
             }
         }
-        println!("{compared} states and setpoints over {rounds} steps of {envs} environments (rates and attitude entries in turn)");
+        println!("{compared} states and setpoints over {rounds} steps of {envs} environments (rates, attitude and place entries in turn)");
         println!("motor commands: at most {worst_motor:.3e} apart (a pulse is 1e-3 of a range of 1); the same pulses in {pulses} of {compared} rows (the same bits in {exact}); {over_a_pulse} rows more than a pulse apart");
         println!("the controller's state: at most {worst_state:.3e} apart");
-        for (name, e) in ["rates", "attitude"].iter().zip(by_entry) {
+        for (name, e) in ["rates", "attitude", "place"].iter().zip(by_entry) {
             println!("  {name} entry: motors at most {:.3e} apart, {} of {} rows not the same pulses", e.0, e.1, e.2);
         }
         let over: Vec<String> = by_word.iter().enumerate().filter(|(_, d)| **d > 1.0e-4).map(|(w, d)| format!("word {w}: {d:.2e}")).collect();
