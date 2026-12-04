@@ -25,6 +25,9 @@ members = [
     "crates/nexus_ctrl_model3d",
     "crates/nexus_ctrl_shaders3d",
     "crates/nexus_ctrl3d",
+    # ArduCopter's control cascade, ported: GPL-3.0-or-later, as ArduPilot is. Nothing else here
+    # depends on it.
+    "crates/nexus_ardupilot_model3d",
 ]
 resolver = "2"
 

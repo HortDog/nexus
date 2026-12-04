@@ -1,0 +1,28 @@
+[package]
+name = "nexus_ardupilot_model3d"
+authors = { workspace = true }
+description = "ArduCopter's control cascade for nexus as plain functions (attitude, rate, motors), and its parameters and state as data: what a GPU kernel and a CPU caller both call. Ported from ArduPilot, and GPL-3.0-or-later as it is. No GPU runtime."
+repository = { workspace = true }
+version = { workspace = true }
+edition = { workspace = true }
+# The control laws are ported from ArduPilot Copter-4.7.3, which is GPL version 3 or later: this
+# crate is a derived work and is under the same licence, whose text is
+# src_ardupilot_model/COPYING-ARDUPILOT. Nothing else in this workspace depends on it; what does
+# (a kernel's crate, a host's) is GPL too.
+license = "GPL-3.0-or-later"
+readme = { workspace = true }
+exclude = { workspace = true }
+
+[lib]
+path = "../../src_ardupilot_model/lib.rs"
+
+[lints]
+rust.unexpected_cfgs = { level = "warn", check-cfg = ['cfg(target_arch, values("spirv", "nvptx64"))'] }
+
+[dependencies]
+# The GPU's maths (num_traits' Float over spirv-std's on the GPU); no GPU runtime on the host.
+khal-std = { workspace = true }
+glamx = { workspace = true }
+
+[target.'cfg(not(any(target_arch = "spirv", target_arch = "nvptx64")))'.dependencies]
+bytemuck = { workspace = true }
