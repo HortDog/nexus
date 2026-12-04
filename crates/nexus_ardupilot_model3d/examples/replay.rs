@@ -11,7 +11,9 @@
 //! ```
 
 use glamx::Vec3;
+use nexus_ardupilot_model3d::filters;
 use nexus_ardupilot_model3d::motors::{self, MotorParams, MotorState};
+use nexus_ardupilot_model3d::pid::{self, PidParams, PidState};
 use std::collections::HashMap;
 use std::path::Path;
 
@@ -164,5 +166,103 @@ fn main() -> Result<(), String> {
         motors::air_density_ratio(home + 10.0),
         home + 10.0
     );
+    // --- The gyro: the true rates through ArduPilot's low-pass, against the gyro each loop logged. ---
+    let updates = args.iter().position(|a| a == "--rate-updates").and_then(|i| args.get(i + 1)).and_then(|v| v.parse::<u32>().ok()).unwrap_or(27);
+    let sensor_hz = filters::sensor_rate_estimate(1000.0, 400.0, updates);
+    let c = filters::lp2_params(sensor_hz, get("INS_GYRO_FILTER")? as f32).ok_or("no gyro filter")?;
+    let (b, a1, a2) = (Vec3::new(c[0], c[1], c[2]), c[3], c[4]);
+    let truth_at = |row: usize| Vec3::new(truth[0][row] as f32, truth[1][row] as f32, truth[2][row] as f32);
+    let mut d1 = filters::lp2_settled(a1, a2, truth_at(0));
+    let mut d2 = d1;
+    let filtered: Vec<Vec3> = (0..rows.rows).map(|row| filters::lp2(b, a1, a2, &mut d1, &mut d2, truth_at(row))).collect();
+    let mut best_g = (0i64, f64::MAX, 0.0f64);
+    for shift in -3..=3i64 {
+        let (mut sum, mut worst, mut n) = (0.0f64, 0.0f64, 0usize);
+        for k in &loops {
+            let row = step_of(times[*k]) + shift;
+            // The filter's first rows are its settling from a guess.
+            if row < 100 || row as usize >= rows.rows {
+                continue;
+            }
+            let f = filtered[row as usize];
+            for (axis, x) in [f.x, f.y, f.z].iter().enumerate() {
+                let d = (gyro[axis][*k].to_radians() - *x as f64).abs();
+                sum += d * d;
+                worst = worst.max(d);
+                n += 1;
+            }
+        }
+        if n > 0 && (sum / n as f64).sqrt() < best_g.1 {
+            best_g = (shift, (sum / n as f64).sqrt(), worst);
+        }
+    }
+    println!(
+        "gyro: the true rates through a {} Hz low-pass made for {sensor_hz:.2} Hz (ArduPilot's estimate after {updates} updates; its log says {:.0}) are the gyro a loop logs, the row {} steps from its time's: {:.6} rad/s rms apart, {:.6} at most (its sensor's noise is 0.0007 before the filter)",
+        get("INS_GYRO_FILTER")?,
+        Table::read(&folder.join("IMU.csv"))?.col("GHz").iter().copied().find(|g| g.is_finite()).unwrap_or(f64::NAN),
+        best_g.0,
+        best_g.1,
+        best_g.2
+    );
+
+    // --- The rate controllers: each PID on the target and the gyro it logged, from the state it
+    // logged a loop before. ---
+    for (axis, file, name, des) in [(0usize, "PIDR.csv", "RLL", "RDes"), (1, "PIDP.csv", "PIT", "PDes"), (2, "PIDY.csv", "YAW", "YDes")] {
+        let log = Table::read(&folder.join(file))?;
+        let g = |k: &str| get(&format!("ATC_RAT_{name}_{k}")).map(|v| v as f32);
+        if g("SMAX")? != 0.0 || g("NTF")? != 0.0 || g("NEF")? != 0.0 {
+            return Err(format!("the port has no slew limit and no notch: ATC_RAT_{name}_SMAX, _NTF and _NEF must be 0"));
+        }
+        let pp = PidParams { kp: g("P")?, ki: g("I")?, kd: g("D")?, kff: g("FF")?, kdff: g("D_FF")?, imax: g("IMAX")?, filt_t_hz: g("FLTT")?, filt_e_hz: g("FLTE")?, filt_d_hz: g("FLTD")?, pdmax: g("PDMX")?, _pad0: 0.0, _pad1: 0.0 };
+        // A loop's rows by its time: the PID's and the RATE's.
+        let by_time: HashMap<i64, usize> = (0..log.rows).map(|k| (log.col("TimeUS")[k] as i64, k)).collect();
+        let rate_by_time: HashMap<i64, usize> = (0..rate.rows).map(|k| (times[k] as i64, k)).collect();
+        // The target the PID had was the one logged the loop before, or this loop's: tried both.
+        let mut report = Vec::new();
+        for back in [0usize, 1] {
+            let mut state: Option<PidState> = None;
+            let (mut worst, mut worst_out, mut n) = ([0.0f64; 5], 0.0f64, 0usize);
+            for k in &loops {
+                let Some(pk) = by_time.get(&(times[*k] as i64)) else {
+                    state = None;
+                    continue;
+                };
+                let logged = |c: &str| log.col(c)[*pk];
+                if let (Some(mut st), true) = (state, *k >= back) {
+                    let Some(rk) = rate_by_time.get(&(times[*k - back] as i64)) else {
+                        state = None;
+                        continue;
+                    };
+                    let target = (rate.col(des)[*rk] as f32).to_radians();
+                    let limit = (logged("Flags") as u32) & 1 != 0;
+                    let out = pid::pid_update(&pp, &mut st, target, logged("Act") as f32, 0.0025, limit, 1.0, 1.0);
+                    for (j, (mine, theirs)) in [(st.target, "Tar"), (st.error, "Err"), (st.p, "P"), (st.integrator, "I"), (st.d, "D")].iter().enumerate() {
+                        worst[j] = worst[j].max((*mine as f64 - logged(theirs)).abs());
+                    }
+                    let out_col = ["ROut", "POut", "YOut"][axis];
+                    worst_out = worst_out.max((out as f64 + pid::pid_ff(&pp, &st) as f64 - rate.col(out_col)[*k]).abs());
+                    n += 1;
+                }
+                // The next loop starts from what this one logged, so that an error does not carry.
+                state = Some(PidState {
+                    target: logged("Tar") as f32,
+                    error: logged("Err") as f32,
+                    derivative: if pp.kd != 0.0 { logged("D") as f32 / pp.kd } else { 0.0 },
+                    integrator: logged("I") as f32,
+                    target_derivative: 0.0,
+                    reset: 0.0,
+                    p: 0.0,
+                    d: 0.0,
+                });
+            }
+            report.push((back, worst, worst_out, n));
+        }
+        let (back, worst, worst_out, n) = if report[0].1[0] <= report[1].1[0] { report[0] } else { report[1] };
+        println!(
+            "rate {name}: over {n} loops, each from the state the loop before logged and the target logged {back} loop{} before, the furthest the port's is from ArduPilot's: target {:.2e}, error {:.2e}, P {:.2e}, I {:.2e}, D {:.2e}, the output {:.2e}",
+            if back == 1 { "" } else { "s" },
+            worst[0], worst[1], worst[2], worst[3], worst[4], worst_out
+        );
+    }
     Ok(())
 }

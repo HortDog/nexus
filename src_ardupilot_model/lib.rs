@@ -32,6 +32,7 @@ pub use glamx;
 
 pub mod filters;
 pub mod motors;
+pub mod pid;
 
 /// The most motors a vehicle has.
 pub const MAX_MOTORS: usize = 8;
