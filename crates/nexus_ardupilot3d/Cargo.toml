@@ -1,0 +1,45 @@
+[package]
+name = "nexus_ardupilot3d"
+authors = { workspace = true }
+description = "ArduCopter's control cascade for nexus on the GPU: the host side of nexus_ardupilot_shaders3d's kernel, ahead of the aero hook. GPL-3.0-or-later, as ArduPilot is."
+repository = { workspace = true }
+version = { workspace = true }
+edition = { workspace = true }
+# A derived work of ArduPilot through nexus_ardupilot_model3d: under the same licence
+# (src_ardupilot_model/COPYING-ARDUPILOT).
+license = "GPL-3.0-or-later"
+readme = { workspace = true }
+exclude = { workspace = true }
+
+[lib]
+path = "../../src_ardupilot/lib.rs"
+
+[features]
+default = ["webgpu"]
+webgpu = ["khal/webgpu", "nexus3d/webgpu", "nexus_aero3d/webgpu"]
+cpu = ["nexus_ardupilot_shaders3d/cpu", "khal/cpu", "nexus3d/cpu", "nexus_aero3d/cpu"]
+cuda = ["khal/cuda", "khal-builder/cuda", "nexus_ardupilot_shaders3d/cuda", "nexus3d/cuda", "nexus_aero3d/cuda"]
+cuda-oxide = ["cuda", "khal-builder/cuda-oxide", "nexus3d/cuda-oxide", "nexus_aero3d/cuda-oxide"]
+
+[dependencies]
+nexus_ardupilot_shaders3d = { version = "0.7.0", path = "../nexus_ardupilot_shaders3d", default-features = false, features = ["entry-points"] }
+nexus_ardupilot_model3d = { version = "0.7.0", path = "../nexus_ardupilot_model3d" }
+# The setpoint, which is every cascade's.
+nexus_ctrl_model3d = { workspace = true }
+# The aero hook, whose controls the cascade writes.
+nexus_aero3d = { version = "0.7.0", path = "../nexus_aero3d", default-features = false }
+nexus3d = { version = "0.7.0", path = "../nexus3d", default-features = false, features = ["dim3", "f32", "rbd", "mpm"] }
+glamx = { workspace = true }
+include_dir = { workspace = true }
+khal = { workspace = true }
+bytemuck = { workspace = true }
+
+[dev-dependencies]
+pollster = { workspace = true }
+
+[build-dependencies]
+khal-builder = { workspace = true }
+nexus_ardupilot_shaders3d = { version = "0.7.0", path = "../nexus_ardupilot_shaders3d", default-features = false, features = ["entry-points"] }
+
+[[example]]
+name = "ardupilot_parity"

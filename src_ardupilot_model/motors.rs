@@ -233,7 +233,11 @@ pub fn motors_output(p: &MotorParams, s: &mut MotorState, mix: &[Vec4; MAX_MOTOR
     i = 0;
     while i < n {
         let t = (throttle_thrust_best_plus_adj * mix[i].w + rpy_scale * thrust[i]).clamp(0.0, 1.0);
-        let actuator = (p.spin_min + (p.spin_max - p.spin_min) * t).clamp(0.0, 1.0);
+        // At all of its thrust a motor's command is `spin_max` itself, not the sum that makes it: a
+        // GPU that fuses the multiply and the add lands a rounding under it, and the pulse is then
+        // one lower (0.949 for ArduPilot's 0.950, in every saturated row: found by the kernel's
+        // parity on WebGPU).
+        let actuator = if t >= 1.0 { p.spin_max } else { p.spin_min + (p.spin_max - p.spin_min) * t }.clamp(0.0, 1.0);
         let pwm = (p.pwm_min + (p.pwm_max - p.pwm_min) * actuator).floor();
         out[i] = (pwm - p.pwm_min) / (p.pwm_max - p.pwm_min);
         i += 1;

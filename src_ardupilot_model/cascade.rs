@@ -70,6 +70,13 @@ impl ApState {
     }
 }
 
+impl Default for ApState {
+    /// Level at no throttle.
+    fn default() -> ApState {
+        ApState::flying(Quat::IDENTITY, 0.0)
+    }
+}
+
 /// The vehicle as ArduPilot has it.
 #[derive(Copy, Clone, Debug)]
 pub struct Vehicle {

@@ -1,0 +1,52 @@
+[package]
+name = "nexus_ardupilot_shaders3d"
+authors = { workspace = true }
+description = "ArduCopter's control cascade for nexus as a kernel (rust-gpu): one thread an environment, writing the aero kernel's controls. The laws are nexus_ardupilot_model3d's, ported from ArduPilot, and this is GPL-3.0-or-later as they are."
+repository = { workspace = true }
+version = { workspace = true }
+edition = { workspace = true }
+# A derived work of ArduPilot through nexus_ardupilot_model3d: under the same licence
+# (src_ardupilot_model/COPYING-ARDUPILOT).
+license = "GPL-3.0-or-later"
+readme = { workspace = true }
+exclude = { workspace = true }
+links = "nexus_ardupilot_shaders3d"
+build = "build.rs"
+
+[lib]
+path = "../../src_ardupilot_shaders/lib.rs"
+
+[lints]
+rust.unexpected_cfgs = { level = "warn", check-cfg = [
+    'cfg(target_arch, values("spirv", "nvptx64"))',
+    'cfg(target_arch_is_gpu)',
+] }
+
+[features]
+default = ["entry-points"]
+# Compiles the kernel into the SPIR-V/PTX.
+entry-points = []
+# khal's too: the kernel's generated CPU path is khal's (as nexus_aero_shaders3d).
+cpu = ["khal-std/cpu", "khal/cpu", "nexus_rbd_shaders3d/cpu"]
+cpu-parallel = ["cpu", "khal-std/cpu-parallel"]
+cuda = []
+cuda-oxide = ["cuda", "khal-std/cuda-oxide", "nexus_rbd_shaders3d/cuda-oxide"]
+
+[dependencies]
+nexus_ardupilot_model3d = { version = "0.7.0", path = "../nexus_ardupilot_model3d" }
+# The setpoint, which is every cascade's.
+nexus_ctrl_model3d = { workspace = true }
+# A body's pose and velocity as the rigid-body step holds them (its kernels not linked in).
+nexus_rbd_shaders3d = { workspace = true, features = ["dim3"] }
+khal-std = { workspace = true }
+glamx = { workspace = true }
+
+[build-dependencies]
+khal-std = { workspace = true }
+
+[target.'cfg(not(any(target_arch = "spirv", target_arch = "nvptx64")))'.dependencies]
+bytemuck = { workspace = true }
+khal = { workspace = true }
+
+[target.'cfg(target_arch = "spirv")'.dependencies]
+spirv-std = "0.10"
