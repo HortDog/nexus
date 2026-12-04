@@ -31,10 +31,15 @@
 pub use glamx;
 
 pub mod attitude;
+pub mod cascade;
 pub mod control;
 pub mod filters;
+#[cfg(not(any(target_arch = "spirv", target_arch = "nvptx64")))]
+pub mod host;
 pub mod motors;
 pub mod pid;
+
+pub use cascade::{ApParams, ApState, step, step_body};
 
 /// The most motors a vehicle has.
 pub const MAX_MOTORS: usize = 8;

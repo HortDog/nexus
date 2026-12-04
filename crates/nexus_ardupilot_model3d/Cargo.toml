@@ -23,6 +23,9 @@ rust.unexpected_cfgs = { level = "warn", check-cfg = ['cfg(target_arch, values("
 # The GPU's maths (num_traits' Float over spirv-std's on the GPU); no GPU runtime on the host.
 khal-std = { workspace = true }
 glamx = { workspace = true }
+# The setpoint and its entry points, which are every cascade's (BSD 3-Clause and MIT or Apache:
+# this crate may depend on it, and it never on this).
+nexus_ctrl_model3d = { workspace = true }
 
 [target.'cfg(not(any(target_arch = "spirv", target_arch = "nvptx64")))'.dependencies]
 bytemuck = { workspace = true }
