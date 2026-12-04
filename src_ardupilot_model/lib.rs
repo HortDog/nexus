@@ -30,6 +30,8 @@
 
 pub use glamx;
 
+pub mod attitude;
+pub mod control;
 pub mod filters;
 pub mod motors;
 pub mod pid;

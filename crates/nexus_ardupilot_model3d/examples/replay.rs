@@ -10,7 +10,8 @@
 //! cargo run -p nexus_ardupilot_model3d --release --example replay -- <folder> [--alt 450]
 //! ```
 
-use glamx::Vec3;
+use glamx::{Quat, Vec3};
+use nexus_ardupilot_model3d::attitude::{self, AttParams, AttState};
 use nexus_ardupilot_model3d::filters;
 use nexus_ardupilot_model3d::motors::{self, MotorParams, MotorState};
 use nexus_ardupilot_model3d::pid::{self, PidParams, PidState};
@@ -262,6 +263,92 @@ fn main() -> Result<(), String> {
             "rate {name}: over {n} loops, each from the state the loop before logged and the target logged {back} loop{} before, the furthest the port's is from ArduPilot's: target {:.2e}, error {:.2e}, P {:.2e}, I {:.2e}, D {:.2e}, the output {:.2e}",
             if back == 1 { "" } else { "s" },
             worst[0], worst[1], worst[2], worst[3], worst[4], worst_out
+        );
+    }
+    // --- The attitude controller: what GUIDED was asked and the true attitude in, the body rates
+    // it asks of the rate controllers out, its own state carried from the sequence's start. ---
+    let guia = Table::read(&folder.join("GUIA.csv"))?;
+    let ang = Table::read(&folder.join("ANG.csv"))?;
+    let rates_asked = args.iter().any(|a| a == "--rates");
+    let deg = |name: &str| get(name).map(|v| (v as f32).to_radians());
+    let ap = AttParams {
+        angle_p: Vec3::new(get("ATC_ANG_RLL_P")? as f32, get("ATC_ANG_PIT_P")? as f32, get("ATC_ANG_YAW_P")? as f32),
+        input_tc: get("ATC_INPUT_TC")? as f32,
+        accel_max: Vec3::new(deg("ATC_ACC_R_MAX")?, deg("ATC_ACC_P_MAX")?, deg("ATC_ACC_Y_MAX")?),
+        rate_rp_tc: get("ACRO_RP_RATE_TC")? as f32,
+        ang_vel_max: Vec3::new(deg("ATC_RATE_R_MAX")?, deg("ATC_RATE_P_MAX")?, deg("ATC_RATE_Y_MAX")?),
+        rate_y_tc: get("PILOT_Y_RATE_TC")? as f32,
+        rate_ff_enabled: get("ATC_RATE_FF_ENAB")? as u32,
+        use_sqrt_controller: 1,
+        angle_boost: get("ATC_ANGLE_BOOST")? as u32,
+        _pad0: 0,
+        angle_limit_tc: get("ATC_ANG_LIM_TC")? as f32,
+        thr_mix_min: get("ATC_THR_MIX_MIN")? as f32,
+        thr_mix_max: get("ATC_THR_MIX_MAX")? as f32,
+        yaw_rate_kp: get("ATC_RAT_YAW_P")? as f32,
+    };
+    // Roll, pitch and yaw (degrees) as a rotation: yaw, then pitch, then roll.
+    let from_euler = |r: f64, p: f64, y: f64| {
+        Quat::from_rotation_z((y as f32).to_radians()) * Quat::from_rotation_y((p as f32).to_radians()) * Quat::from_rotation_x((r as f32).to_radians())
+    };
+    let ang_by_time: HashMap<i64, usize> = (0..ang.rows).map(|k| (ang.col("TimeUS")[k] as i64, k)).collect();
+    let attitude_at = |row: usize| Quat::from_xyzw(rows.col("qx")[row] as f32, rows.col("qy")[row] as f32, rows.col("qz")[row] as f32, rows.col("qw")[row] as f32);
+    let guia_times = guia.col("TimeUS");
+    let mut best_a: Option<(i64, i64, f64, f64, f64, usize)> = None;
+    for att_shift in 0..=2i64 {
+        for late in 0..=1i64 {
+            let mut state: Option<AttState> = None;
+            let (mut sum, mut worst, mut worst_target, mut n) = (0.0f64, 0.0f64, 0.0f64, 0usize);
+            for k in &loops {
+                let t = times[*k] as i64;
+                // What GUIDED had been asked by this loop.
+                let asked = (0..guia.rows).rev().find(|g| (guia_times[*g] as i64) + late * 2500 <= t && guia_times[*g] >= (t0 - 0.02) * 1e6);
+                let (Some(g), Some(ak)) = (asked, ang_by_time.get(&t)) else {
+                    continue;
+                };
+                let row = step_of(times[*k]) + att_shift;
+                if row < 0 || row as usize >= rows.rows {
+                    continue;
+                }
+                let body = attitude_at(row as usize);
+                let gyro_now = Vec3::new((gyro[0][*k] as f32).to_radians(), (gyro[1][*k] as f32).to_radians(), (gyro[2][*k] as f32).to_radians());
+                // From the target ArduPilot had the loop before the first setpoint, at rest.
+                let s = state.get_or_insert_with(|| {
+                    let before = ak.saturating_sub(1);
+                    AttState::holding(from_euler(ang.col("DesRoll")[before], ang.col("DesPitch")[before], ang.col("DesYaw")[before]), rate.col("AOut")[*k] as f32)
+                });
+                if rates_asked {
+                    let r = Vec3::new((guia.col("RollRt")[g] as f32).to_radians(), (guia.col("PitchRt")[g] as f32).to_radians(), (guia.col("YawRt")[g] as f32).to_radians());
+                    attitude::input_rate_bf(&ap, s, r, body, gyro_now, 0.0025);
+                } else {
+                    let desired = from_euler(guia.col("Roll")[g], guia.col("Pitch")[g], guia.col("Yaw")[g]);
+                    attitude::input_quaternion(&ap, s, desired, Vec3::ZERO, body, gyro_now, 0.0025);
+                }
+                if att_shift == 1 && late == 1 && std::env::var("REPLAY_TRACE").is_ok() && (n / 3) % 100 < 2 {
+                    println!("  loop {} t {:.4}: port {:?} ardupilot [{:.6} {:.6} {:.6}] target err {:.5} deg", n / 3, times[*k] * 1e-6, s.ang_vel_body, rate.col("RDes")[*k].to_radians(), rate.col("PDes")[*k].to_radians(), rate.col("YDes")[*k].to_radians(), (s.attitude_target.angle_between(from_euler(ang.col("DesRoll")[*ak], ang.col("DesPitch")[*ak], ang.col("DesYaw")[*ak])) as f64).to_degrees());
+                }
+                for (axis, des) in ["RDes", "PDes", "YDes"].iter().enumerate() {
+                    let d = ([s.ang_vel_body.x, s.ang_vel_body.y, s.ang_vel_body.z][axis] as f64 - rate.col(des)[*k].to_radians()).abs();
+                    sum += d * d;
+                    worst = worst.max(d);
+                    n += 1;
+                }
+                let theirs = from_euler(ang.col("DesRoll")[*ak], ang.col("DesPitch")[*ak], ang.col("DesYaw")[*ak]);
+                worst_target = worst_target.max(s.attitude_target.angle_between(theirs) as f64);
+            }
+            if n > 0 {
+                let rms = (sum / n as f64).sqrt();
+                if best_a.is_none_or(|b| rms < b.2) {
+                    best_a = Some((att_shift, late, rms, worst, worst_target, n / 3));
+                }
+            }
+        }
+    }
+    if let Some((att_shift, late, rms, worst, worst_target, n)) = best_a {
+        println!(
+            "attitude: over {n} loops from the first setpoint, its own state carried, the body rates the port asks are ArduPilot's to {rms:.6} rad/s rms, {worst:.6} at most, and its attitude target within {:.4} degrees (the attitude a loop has is the row {att_shift} steps from its time's; a setpoint is flown {late} loop{} after it is logged)",
+            worst_target.to_degrees(),
+            if late == 1 { "" } else { "s" }
         );
     }
     Ok(())
