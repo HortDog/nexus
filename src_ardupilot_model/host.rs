@@ -425,6 +425,9 @@ mod tests {
         assert_eq!(c.state.pos.active, 0.0);
         c.step(&here, &hold);
         assert!(c.state.pos.active == 1.0 && c.state.pos.vel_desired.length() < 1e-4, "{:?}", c.state.pos.vel_desired);
+        // And so after a step with nothing asked.
+        c.step(&here, &Setpoint::none());
+        assert_eq!(c.state.pos.active, 0.0);
     }
 
     #[test]

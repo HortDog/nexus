@@ -22,8 +22,9 @@
 //! north, east, down; an attitude the rotation of the first to the second.
 //!
 //! The vehicle is taken to be flying: armed, its motors' spool state `THROTTLE_UNLIMITED`
-//! (`AP_MotorsMulticopter.cpp:805`). ArduPilot's spool-up, its land detector and its thrust boost
-//! for a lost motor are not here.
+//! (`AP_MotorsMulticopter.cpp:805`). ArduPilot's spool-up, its thrust boost for a lost motor and
+//! its land detector are not here, but for the detector's filter on the acceleration and the
+//! throttle's mix the vehicle sets by it ([`cascade::update_throttle_mix`]).
 
 #![cfg_attr(any(target_arch = "spirv", target_arch = "nvptx64"), no_std)]
 #![allow(clippy::too_many_arguments)]

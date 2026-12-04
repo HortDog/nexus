@@ -28,8 +28,8 @@ pub struct ApKernelParams {
 /// throttle factors) in the order of ArduPilot's outputs, and `outputs` the control each drives.
 /// An environment whose setpoint is not of rates, of an attitude or of a place is left alone (its
 /// controls are the host's), and its controller is not run: when it is next flown its sensors'
-/// filters start again from the sample they have then. Only this thread touches its environment's
-/// state and controls.
+/// filters start again from the sample they have then, and a place asked is flown from where the
+/// vehicle then is. Only this thread touches its environment's state and controls.
 #[cfg(any(feature = "entry-points", not(target_arch = "spirv")))]
 #[spirv_bindgen]
 #[spirv(compute(threads(64)))]
@@ -53,8 +53,9 @@ pub fn gpu_ardupilot_cascade(
     let sp = setpoints.read(b);
     if sp.entry > ENTRY_POSITION {
         let mut state = states.read(b);
-        if state.started != 0.0 {
+        if state.started != 0.0 || state.pos.active != 0.0 {
             state.started = 0.0;
+            state.pos.active = 0.0;
             states.write(b, state);
         }
         return;

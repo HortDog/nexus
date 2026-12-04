@@ -154,7 +154,7 @@ pub fn update_throttle_mix(p: &ApParams, s: &mut ApState) {
 /// (`pos_control_run`, `:735`): the position controller is made ready at the vehicle's state when
 /// the place is the first asked (`pos_control_start`, `:274`), and flies the heading asked as it
 /// is (`AutoYaw`'s `ANGLE_RATE` with no rate, `ArduCopter/autoyaw.cpp:160`). Any other entry leaves
-/// the targets as they are.
+/// the targets as they are, and a place asked after it is flown from where the vehicle then is.
 pub fn step(p: &ApParams, mix: &[Vec4; MAX_MOTORS], s: &mut ApState, sp: &Setpoint, x: &Vehicle) -> [f32; MAX_MOTORS] {
     let dt = p.dt;
 
@@ -198,6 +198,8 @@ pub fn step(p: &ApParams, mix: &[Vec4; MAX_MOTORS], s: &mut ApState, sp: &Setpoi
     } else if sp.entry == ENTRY_RATES {
         attitude::input_rate_bf(&p.att, &mut s.att, sp.v, x.q, gyro, dt);
         attitude::set_throttle_out(&p.att, &mut s.att, &mut s.motors, hover, sp.thrust.clamp(-1.0, 1.0), true, p.throttle_filt, x.q, dt);
+        s.pos.active = 0.0;
+    } else {
         s.pos.active = 0.0;
     }
 
